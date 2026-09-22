@@ -22,6 +22,7 @@ import org.grakovne.lissen.R
 fun SettingsTopAppBar(
   title: String,
   onBack: () -> Unit,
+  showBackButton: Boolean = true,
 ) {
   TopAppBar(
     title = {
@@ -33,12 +34,15 @@ fun SettingsTopAppBar(
       )
     },
     navigationIcon = {
-      IconButton(onClick = onBack) {
-        Icon(
-          imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-          contentDescription = stringResource(R.string.a11y_back),
-          tint = colorScheme.onSurface,
-        )
+      // Hidden when this bar heads a bottom-navigation tab root (nothing to go back to).
+      if (showBackButton) {
+        IconButton(onClick = onBack) {
+          Icon(
+            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+            contentDescription = stringResource(R.string.a11y_back),
+            tint = colorScheme.onSurface,
+          )
+        }
       }
     },
   )

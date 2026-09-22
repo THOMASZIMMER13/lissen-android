@@ -219,4 +219,9 @@
         <item quantity="one">%d heure</item>
         <item quantity="other">%d heures</item>
     </plurals>
+    <string name="bottom_tab_home">Accueil</string>
+    <string name="bottom_tab_collections">Collections</string>
+    <string name="bottom_tab_downloads">Téléchargements</string>
+    <string name="bottom_tab_search">Recherche</string>
+    <string name="placeholder_coming_soon">Bientôt disponible</string>
 </resources>

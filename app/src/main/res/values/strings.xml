@@ -301,4 +301,9 @@
     <string name="import_config_title">Import configuration</string>
     <string name="import_config_description">Restore app preferences from a file</string>
     <string name="import_config_failed_toast">Unable to import configuration, file may be invalid</string>
+    <string name="bottom_tab_home">Home</string>
+    <string name="bottom_tab_collections">Collections</string>
+    <string name="bottom_tab_downloads">Downloads</string>
+    <string name="bottom_tab_search">Search</string>
+    <string name="placeholder_coming_soon">Coming soon</string>
 </resources>

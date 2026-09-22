@@ -87,6 +87,8 @@ import org.grakovne.lissen.viewmodel.PlayerViewModel
 fun CachedItemsSettingsScreen(
   onBack: () -> Unit,
   imageLoader: ImageLoader,
+  titleRes: Int = R.string.settings_screen_cached_items_title,
+  showBackButton: Boolean = true,
   viewModel: CachingModelView = hiltViewModel(),
   playerViewModel: PlayerViewModel = hiltViewModel(),
 ) {
@@ -129,8 +131,9 @@ fun CachedItemsSettingsScreen(
   Scaffold(
     topBar = {
       SettingsTopAppBar(
-        title = stringResource(R.string.settings_screen_cached_items_title),
+        title = stringResource(titleRes),
         onBack = onBack,
+        showBackButton = showBackButton,
       )
     },
   ) { innerPadding ->

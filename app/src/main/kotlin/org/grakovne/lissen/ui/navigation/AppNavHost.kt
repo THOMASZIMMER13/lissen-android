@@ -9,19 +9,29 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Collections
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navArgument
 import coil3.ImageLoader
+import org.grakovne.lissen.R
 import org.grakovne.lissen.common.NetworkService
 import org.grakovne.lissen.persistence.preferences.PlaybackPreferences
 import org.grakovne.lissen.persistence.preferences.SessionPreferences
+import org.grakovne.lissen.ui.screens.common.PlaceholderScreen
 import org.grakovne.lissen.ui.screens.library.LibraryScreen
 import org.grakovne.lissen.ui.screens.login.LoginScreen
 import org.grakovne.lissen.ui.screens.player.PlayerScreen
@@ -91,11 +101,26 @@ fun AppNavHost(
       }
     }
 
-  Scaffold(modifier = Modifier.fillMaxSize()) { _ ->
+  // Track the current destination so the bottom navigation bar can show its selected tab and
+  // hide itself on non-top-level screens (player, login, settings sub-screens).
+  val navBackStackEntry by navController.currentBackStackEntryAsState()
+  val currentRoute = navBackStackEntry?.destination?.route
+
+  Scaffold(
+    modifier = Modifier.fillMaxSize(),
+    bottomBar = {
+      if (currentRoute in bottomBarRoutes) {
+        LissenBottomBar(
+          currentRoute = currentRoute,
+          navigationService = navigationService,
+        )
+      }
+    },
+  ) { innerPadding ->
     NavHost(
       navController = navController,
       startDestination = startDestination,
-      modifier = Modifier.fillMaxSize(),
+      modifier = Modifier.fillMaxSize().padding(innerPadding),
       enterTransition = { enterTransition },
       exitTransition = { exitTransition },
       popEnterTransition = { popEnterTransition },
@@ -174,6 +199,40 @@ fun AppNavHost(
 
       composable(route = ROUTE_LOGIN) {
         LoginScreen(navigationService)
+      }
+
+      // Bottom-navigation tabs. Downloads reuses the existing cached-items screen; Home,
+      // Collections and Search are placeholders until their real screens are built.
+      composable(route = ROUTE_HOME) {
+        PlaceholderScreen(
+          title = stringResource(R.string.bottom_tab_home),
+          icon = Icons.Filled.Home,
+        )
+      }
+
+      composable(route = ROUTE_COLLECTIONS) {
+        PlaceholderScreen(
+          title = stringResource(R.string.bottom_tab_collections),
+          icon = Icons.Filled.Collections,
+        )
+      }
+
+      composable(route = ROUTE_SEARCH) {
+        PlaceholderScreen(
+          title = stringResource(R.string.bottom_tab_search),
+          icon = Icons.Filled.Search,
+        )
+      }
+
+      composable(route = ROUTE_DOWNLOADS) {
+        // The downloads tab reuses the cached-items list but presents as a tab root:
+        // "Downloads" title and no back arrow.
+        CachedItemsSettingsScreen(
+          onBack = { navigationService.showLibraryTab() },
+          imageLoader = imageLoader,
+          titleRes = R.string.bottom_tab_downloads,
+          showBackButton = false,
+        )
       }
 
       composable(route = ROUTE_SETTINGS) {
