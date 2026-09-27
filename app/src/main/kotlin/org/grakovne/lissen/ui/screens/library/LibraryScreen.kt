@@ -116,6 +116,7 @@ fun LibraryScreen(
 
   val activity = LocalActivity.current
   val recentBooks: List<RecentBook> by libraryViewModel.recentBooks.collectAsState()
+  val favorites by libraryViewModel.favorites.collectAsState(initial = emptySet())
 
   var currentLibraryId by rememberSaveable { mutableStateOf("") }
   var localCacheUpdatedAt by rememberSaveable { mutableStateOf(0L) }
@@ -533,6 +534,9 @@ fun LibraryScreen(
                       imageLoader = imageLoader,
                       navController = navController,
                       grouping = libraryGrouping,
+                      isFavorite = favorites.contains(entry.book.id),
+                      onToggleFavorite = { libraryViewModel.toggleFavorite(entry.book.id) },
+                      onDownload = { libraryViewModel.download(entry.book.id) },
                     )
                   }
 

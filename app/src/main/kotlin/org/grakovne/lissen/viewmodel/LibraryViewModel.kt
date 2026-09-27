@@ -1,5 +1,7 @@
 package org.grakovne.lissen.viewmodel
 
+import android.content.Context
+import android.content.Intent
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.snapshots.SnapshotStateList
@@ -12,6 +14,7 @@ import androidx.paging.PagingData
 import androidx.paging.PagingSource
 import androidx.paging.cachedIn
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -31,14 +34,20 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.grakovne.lissen.common.sortedBySeriesPosition
 import org.grakovne.lissen.content.LissenMediaProvider
+import org.grakovne.lissen.content.cache.persistent.ContentCachingService
+import org.grakovne.lissen.domain.AllItemsDownloadOption
 import org.grakovne.lissen.domain.Book
+import org.grakovne.lissen.domain.ContentCachingTask
+import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.LibraryEntry
 import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.domain.RecentBook
+import org.grakovne.lissen.persistence.preferences.FavoritesPreferences
 import org.grakovne.lissen.persistence.preferences.LibraryPreferences
 import org.grakovne.lissen.ui.screens.library.paging.LibraryDefaultPagingSource
 import org.grakovne.lissen.ui.screens.library.paging.LibrarySearchPagingSource
 import timber.log.Timber
+import java.io.Serializable
 import javax.inject.Inject
 
 @HiltViewModel
@@ -46,9 +55,43 @@ import javax.inject.Inject
 class LibraryViewModel
   @Inject
   constructor(
+    @ApplicationContext private val context: Context,
     private val mediaChannel: LissenMediaProvider,
     private val preferences: LibraryPreferences,
+    private val favoritesPreferences: FavoritesPreferences,
   ) : ViewModel() {
+    val favorites: Flow<Set<String>> = favoritesPreferences.favoritesFlow
+
+    fun toggleFavorite(id: String) = favoritesPreferences.toggleFavorite(id)
+
+    /** Downloads the whole book for offline listening via the foreground caching service. */
+    fun download(id: String) {
+      viewModelScope.launch {
+        mediaChannel
+          .fetchBook(id)
+          .fold(
+            onSuccess = { startCaching(it) },
+            onFailure = { },
+          )
+      }
+    }
+
+    private fun startCaching(item: DetailedItem) {
+      val task =
+        ContentCachingTask(
+          itemId = item.id,
+          options = AllItemsDownloadOption,
+          currentPosition = 0.0,
+          libraryType = item.libraryType,
+        )
+      val intent =
+        Intent(context, ContentCachingService::class.java).apply {
+          action = ContentCachingService.CACHE_ITEM_ACTION
+          putExtra(ContentCachingService.CACHING_TASK_EXTRA, task as Serializable)
+        }
+      ContentCachingService.requestStart(context, intent)
+    }
+
     internal var dispatcher: CoroutineDispatcher = Dispatchers.IO
 
     private val _recentBooks = MutableStateFlow<List<RecentBook>>(emptyList())

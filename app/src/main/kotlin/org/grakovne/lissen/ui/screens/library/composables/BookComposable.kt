@@ -23,7 +23,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,10 +48,19 @@ fun BookComposable(
   navController: AppNavigationService,
   grouping: LibraryGrouping = LibraryGrouping.NONE,
   leading: (@Composable () -> Unit)? = null,
+  isFavorite: Boolean = false,
+  onToggleFavorite: (() -> Unit)? = null,
+  onDownload: (() -> Unit)? = null,
 ) {
   val context = LocalContext.current
 
   val openLabel = stringResource(R.string.a11y_open)
+  // Precompute here: stringResource is not available inside the semantics lambda.
+  val favoriteActionLabel =
+    stringResource(
+      if (isFavorite) R.string.home_action_remove_favorite else R.string.home_action_add_favorite,
+    )
+  val downloadActionLabel = stringResource(R.string.home_action_download)
 
   val imageRequest =
     remember(book.id) {
@@ -63,8 +74,30 @@ fun BookComposable(
     modifier =
       Modifier
         .fillMaxWidth()
-        .semantics(mergeDescendants = true) {}
-        .clickable(onClickLabel = openLabel, role = Role.Button) {
+        .semantics(mergeDescendants = true) {
+          // TalkBack custom actions (double-tap-and-hold) for secondary actions, so the card
+          // stays one simple target. Only added when the caller wires the callbacks.
+          val actions = mutableListOf<CustomAccessibilityAction>()
+          onToggleFavorite?.let { callback ->
+            actions.add(
+              CustomAccessibilityAction(favoriteActionLabel) {
+                callback()
+                true
+              },
+            )
+          }
+          onDownload?.let { callback ->
+            actions.add(
+              CustomAccessibilityAction(downloadActionLabel) {
+                callback()
+                true
+              },
+            )
+          }
+          if (actions.isNotEmpty()) {
+            customActions = actions
+          }
+        }.clickable(onClickLabel = openLabel, role = Role.Button) {
           navController.showPlayer(book.id, book.title, book.subtitle)
         }.testTag("bookItem_${book.id}")
         .padding(horizontal = 4.dp, vertical = 8.dp),
