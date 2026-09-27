@@ -308,5 +308,6 @@
     <string name="placeholder_coming_soon">Coming soon</string>
     <string name="home_action_add_favorite">Add to favorites</string>
     <string name="home_action_remove_favorite">Remove from favorites</string>
+    <string name="home_section_favorites">Favorites</string>
     <string name="playback_default_speed_title">Default playback speed</string>
 </resources>

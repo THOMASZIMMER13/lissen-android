@@ -28,7 +28,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import org.grakovne.lissen.R
-import org.grakovne.lissen.domain.RecentBook
 import org.grakovne.lissen.ui.navigation.AppNavigationService
 import org.grakovne.lissen.viewmodel.HomeViewModel
 
@@ -41,21 +40,41 @@ fun HomeScreen(
 
   val continueListening by viewModel.continueListening.collectAsState()
   val favorites by viewModel.favorites.collectAsState(initial = emptySet())
+  val favoriteBooks by viewModel.favoriteBooks.collectAsState()
 
   LazyColumn(
     modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
   ) {
-    item(key = "section_continue_listening") {
-      SectionHeader(title = stringResource(R.string.library_screen_continue_listening_title))
+    if (continueListening.isNotEmpty()) {
+      item(key = "section_continue_listening") {
+        SectionHeader(title = stringResource(R.string.library_screen_continue_listening_title))
+      }
+
+      items(continueListening, key = { "continue_${it.id}" }) { book ->
+        HomeBookRow(
+          title = book.title,
+          author = book.author,
+          isFavorite = favorites.contains(book.id),
+          onClick = { navController.showPlayer(book.id, book.title, book.subtitle) },
+          onToggleFavorite = { viewModel.toggleFavorite(book.id) },
+        )
+      }
     }
 
-    items(continueListening, key = { it.id }) { book ->
-      HomeBookRow(
-        book = book,
-        isFavorite = favorites.contains(book.id),
-        onClick = { navController.showPlayer(book.id, book.title, book.subtitle) },
-        onToggleFavorite = { viewModel.toggleFavorite(book.id) },
-      )
+    if (favoriteBooks.isNotEmpty()) {
+      item(key = "section_favorites") {
+        SectionHeader(title = stringResource(R.string.home_section_favorites))
+      }
+
+      items(favoriteBooks, key = { "favorite_${it.id}" }) { book ->
+        HomeBookRow(
+          title = book.title,
+          author = book.author,
+          isFavorite = true,
+          onClick = { navController.showPlayer(book.id, book.title, null) },
+          onToggleFavorite = { viewModel.toggleFavorite(book.id) },
+        )
+      }
     }
   }
 }
@@ -76,7 +95,8 @@ private fun SectionHeader(title: String) {
 
 @Composable
 private fun HomeBookRow(
-  book: RecentBook,
+  title: String,
+  author: String?,
   isFavorite: Boolean,
   onClick: () -> Unit,
   onToggleFavorite: () -> Unit,
@@ -106,13 +126,13 @@ private fun HomeBookRow(
   ) {
     Column(modifier = Modifier.weight(1f)) {
       Text(
-        text = book.title,
+        text = title,
         style = MaterialTheme.typography.bodyLarge,
         maxLines = 2,
       )
-      book.author?.let { author ->
+      author?.let {
         Text(
-          text = author,
+          text = it,
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           maxLines = 1,

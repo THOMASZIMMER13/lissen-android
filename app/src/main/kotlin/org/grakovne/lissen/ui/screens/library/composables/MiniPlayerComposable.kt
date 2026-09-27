@@ -282,7 +282,7 @@ private fun PlaybackButton(
       )
       Icon(
         imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-        contentDescription = if (isPlaying) "Pause" else "Play",
+        contentDescription = if (isPlaying) stringResource(R.string.a11y_pause) else stringResource(R.string.a11y_play),
         tint = colorScheme.onBackground,
         modifier = Modifier.size(20.dp),
       )

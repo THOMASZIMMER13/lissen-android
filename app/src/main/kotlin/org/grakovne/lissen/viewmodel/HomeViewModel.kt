@@ -31,6 +31,16 @@ class HomeViewModel
 
     val favorites: Flow<Set<String>> = favoritesPreferences.favoritesFlow
 
+    private val _favoriteBooks = MutableStateFlow<List<HomeShelfItem>>(emptyList())
+    val favoriteBooks: StateFlow<List<HomeShelfItem>> = _favoriteBooks.asStateFlow()
+
+    init {
+      // Keep the resolved favorites shelf in sync as favorites are added/removed.
+      viewModelScope.launch {
+        favoritesPreferences.favoritesFlow.collect { ids -> resolveFavorites(ids) }
+      }
+    }
+
     fun refresh() {
       val libraryId = preferences.getPreferredLibrary()?.id ?: return
       viewModelScope.launch {
@@ -43,5 +53,24 @@ class HomeViewModel
       }
     }
 
+    private suspend fun resolveFavorites(ids: Set<String>) {
+      _favoriteBooks.value =
+        ids.mapNotNull { id ->
+          mediaChannel
+            .fetchBook(id)
+            .fold(
+              onSuccess = { HomeShelfItem(id = it.id, title = it.title, author = it.author) },
+              onFailure = { null },
+            )
+        }
+    }
+
     fun toggleFavorite(id: String) = favoritesPreferences.toggleFavorite(id)
   }
+
+/** Minimal display model shared by the Home shelves. */
+data class HomeShelfItem(
+  val id: String,
+  val title: String,
+  val author: String?,
+)
