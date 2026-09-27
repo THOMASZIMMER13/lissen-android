@@ -203,6 +203,7 @@
     <string name="a11y_on">Activé</string>
     <string name="a11y_off">Désactivé</string>
     <string name="a11y_switch_library">Changer de bibliothèque</string>
+    <string name="a11y_delete_bookmark">Supprimer le signet</string>
     <string name="a11y_menu">Menu</string>
     <string name="a11y_search">Rechercher</string>
     <string name="a11y_clear">Effacer</string>

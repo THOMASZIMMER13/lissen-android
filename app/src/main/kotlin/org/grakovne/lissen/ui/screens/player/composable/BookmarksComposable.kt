@@ -161,7 +161,7 @@ fun BookmarksComposable(
               IconButton(onClick = { withHaptic(view = view) { submitBookmark() } }) {
                 Icon(
                   imageVector = Icons.Outlined.BookmarkAdd,
-                  contentDescription = null,
+                  contentDescription = stringResource(R.string.bookmarks_create_bookmark),
                   tint = colorScheme.primary,
                 )
               }
@@ -186,7 +186,7 @@ fun BookmarksComposable(
               ) {
                 Icon(
                   imageVector = Icons.Outlined.DeleteOutline,
-                  contentDescription = null,
+                  contentDescription = stringResource(R.string.a11y_delete_bookmark),
                   tint = colorScheme.error,
                 )
               }

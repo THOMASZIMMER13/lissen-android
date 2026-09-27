@@ -8,6 +8,7 @@
     <string name="a11y_on">On</string>
     <string name="a11y_off">Off</string>
     <string name="a11y_switch_library">Change library</string>
+    <string name="a11y_delete_bookmark">Delete bookmark</string>
     <string name="a11y_menu">Menu</string>
     <string name="a11y_search">Search</string>
     <string name="a11y_clear">Clear</string>
