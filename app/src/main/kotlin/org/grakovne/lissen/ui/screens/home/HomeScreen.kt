@@ -41,10 +41,28 @@ fun HomeScreen(
   val continueListening by viewModel.continueListening.collectAsState()
   val favorites by viewModel.favorites.collectAsState(initial = emptySet())
   val favoriteBooks by viewModel.favoriteBooks.collectAsState()
+  val newBooks by viewModel.newBooks.collectAsState()
 
   LazyColumn(
     modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
   ) {
+    if (newBooks.isNotEmpty()) {
+      item(key = "section_new") {
+        SectionHeader(title = stringResource(R.string.home_section_new))
+      }
+
+      items(newBooks, key = { "new_${it.id}" }) { book ->
+        HomeBookRow(
+          title = book.title,
+          author = book.author,
+          isFavorite = favorites.contains(book.id),
+          onClick = { navController.showPlayer(book.id, book.title, null) },
+          onToggleFavorite = { viewModel.toggleFavorite(book.id) },
+          onDownload = { viewModel.download(book.id) },
+        )
+      }
+    }
+
     if (continueListening.isNotEmpty()) {
       item(key = "section_continue_listening") {
         SectionHeader(title = stringResource(R.string.library_screen_continue_listening_title))

@@ -147,6 +147,9 @@ class LissenMediaProvider
       }
     }
 
+    suspend fun fetchRecentlyAddedBooks(libraryId: String): OperationResult<List<Book>> =
+      providePreferredChannel().fetchRecentlyAddedBooks(libraryId)
+
     suspend fun searchBooks(
       libraryId: String,
       query: String,

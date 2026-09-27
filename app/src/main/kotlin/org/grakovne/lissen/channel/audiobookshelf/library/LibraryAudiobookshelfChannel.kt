@@ -175,6 +175,24 @@ class LibraryAudiobookshelfChannel
         .fetchAuthorItems(authorId)
         .map { librarySearchItemsConverter.apply(it.libraryItems) }
 
+    override suspend fun fetchRecentlyAddedBooks(libraryId: String): OperationResult<List<Book>> =
+      dataRepository
+        .fetchPersonalizedFeed(libraryId)
+        .map { shelves ->
+          shelves
+            .firstOrNull { it.id == "recently-added" }
+            ?.entities
+            ?.map { entity ->
+              Book(
+                id = entity.id,
+                title = entity.media?.metadata?.title ?: "",
+                subtitle = entity.media?.metadata?.subtitle,
+                series = null,
+                author = entity.media?.metadata?.authorName ?: entity.media?.metadata?.author,
+              )
+            }.orEmpty()
+        }
+
     override suspend fun searchBooks(
       libraryId: String,
       query: String,

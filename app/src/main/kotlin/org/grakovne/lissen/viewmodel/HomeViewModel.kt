@@ -43,6 +43,9 @@ class HomeViewModel
     private val _favoriteBooks = MutableStateFlow<List<HomeShelfItem>>(emptyList())
     val favoriteBooks: StateFlow<List<HomeShelfItem>> = _favoriteBooks.asStateFlow()
 
+    private val _newBooks = MutableStateFlow<List<HomeShelfItem>>(emptyList())
+    val newBooks: StateFlow<List<HomeShelfItem>> = _newBooks.asStateFlow()
+
     init {
       // Keep the resolved favorites shelf in sync as favorites are added/removed.
       viewModelScope.launch {
@@ -57,6 +60,16 @@ class HomeViewModel
           .fetchRecentListenedBooks(libraryId)
           .fold(
             onSuccess = { _continueListening.value = it },
+            onFailure = { },
+          )
+      }
+      viewModelScope.launch {
+        mediaChannel
+          .fetchRecentlyAddedBooks(libraryId)
+          .fold(
+            onSuccess = { books ->
+              _newBooks.value = books.map { HomeShelfItem(id = it.id, title = it.title, author = it.author) }
+            },
             onFailure = { },
           )
       }

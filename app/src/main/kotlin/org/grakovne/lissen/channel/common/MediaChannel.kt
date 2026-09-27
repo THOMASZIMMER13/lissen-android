@@ -82,6 +82,9 @@ interface MediaChannel {
     limit: Int,
   ): OperationResult<List<Book>>
 
+  /** Recently added books for the Home "New" shelf. Empty by default (e.g. for podcasts). */
+  suspend fun fetchRecentlyAddedBooks(libraryId: String): OperationResult<List<Book>> = OperationResult.Success(emptyList())
+
   suspend fun fetchLibraries(): OperationResult<List<Library>>
 
   suspend fun fetchLibrary(libraryId: String): OperationResult<Library>
