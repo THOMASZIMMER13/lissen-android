@@ -5,6 +5,9 @@
     <string name="a11y_item_details">Details</string>
     <string name="a11y_expanded">Expanded</string>
     <string name="a11y_collapsed">Collapsed</string>
+    <string name="a11y_on">On</string>
+    <string name="a11y_off">Off</string>
+    <string name="a11y_switch_library">Change library</string>
     <string name="a11y_menu">Menu</string>
     <string name="a11y_search">Search</string>
     <string name="a11y_clear">Clear</string>

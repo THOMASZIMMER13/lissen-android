@@ -59,6 +59,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -231,12 +236,16 @@ private fun ToggleRow(
 ) {
   val view = LocalView.current
   val contentColor = colorScheme.onSurface.copy(alpha = if (enabled) 1f else DISABLED_ALPHA)
+  val toggleStateLabel = stringResource(if (checked) R.string.a11y_on else R.string.a11y_off)
   Row(
     modifier =
       Modifier
         .fillMaxWidth()
         .then(if (enabled) Modifier.clickable { withHaptic(view) { onClick() } } else Modifier)
-        .padding(horizontal = 16.dp, vertical = 10.dp),
+        .semantics(mergeDescendants = true) {
+          role = Role.Switch
+          stateDescription = toggleStateLabel
+        }.padding(horizontal = 16.dp, vertical = 10.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Icon(
@@ -268,11 +277,13 @@ private fun PickerHeaderRow(
   val view = LocalView.current
   val labelColor = colorScheme.onSurface.copy(alpha = if (enabled) 1f else DISABLED_ALPHA)
   val valueColor = colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else DISABLED_ALPHA)
+  val expandStateLabel = stringResource(if (expanded) R.string.a11y_expanded else R.string.a11y_collapsed)
   Row(
     modifier =
       Modifier
         .fillMaxWidth()
         .then(if (enabled) Modifier.clickable { withHaptic(view) { onClick() } } else Modifier)
+        .semantics(mergeDescendants = true) { stateDescription = expandStateLabel }
         .padding(horizontal = 16.dp, vertical = 14.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
@@ -313,11 +324,13 @@ private fun OptionRow(
   onClick: () -> Unit,
 ) {
   val view = LocalView.current
+  val isSelected = selected
   Row(
     modifier =
       Modifier
         .fillMaxWidth()
         .clickable { withHaptic(view) { onClick() } }
+        .semantics(mergeDescendants = true) { this.selected = isSelected }
         .padding(start = 24.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {

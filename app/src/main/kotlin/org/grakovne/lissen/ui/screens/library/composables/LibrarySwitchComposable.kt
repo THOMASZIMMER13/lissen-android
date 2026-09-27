@@ -7,10 +7,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material3.Icon
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import org.grakovne.lissen.R
 
 @Composable
 fun LibrarySwitchComposable(onclick: () -> Unit) {
@@ -19,9 +23,10 @@ fun LibrarySwitchComposable(onclick: () -> Unit) {
   Icon(
     modifier =
       Modifier
+        .minimumInteractiveComponentSize()
         .clip(RoundedCornerShape(12.dp))
-        .clickable { onclick() },
+        .clickable(role = Role.Button) { onclick() },
     imageVector = Icons.Outlined.ArrowDropDown,
-    contentDescription = null,
+    contentDescription = stringResource(R.string.a11y_switch_library),
   )
 }
