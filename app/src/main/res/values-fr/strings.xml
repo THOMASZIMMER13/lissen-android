@@ -7,6 +7,7 @@
     <string name="hint_server_url_input">Adresse URL du serveur</string>
     <string name="login_screen_login_input">Se connecter</string>
     <string name="login_screen_show_password_hint">Afficher le mot de passe</string>
+    <string name="login_screen_hide_password_hint">Masquer le mot de passe</string>
     <string name="login_screen_password_input">Mot de passe</string>
     <string name="login_screen_connect_button_text">Se Connecter</string>
     <string name="player_screen_playback_speed_navigation">Vitesse</string>

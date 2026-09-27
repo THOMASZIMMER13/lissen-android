@@ -225,7 +225,12 @@ fun LoginScreen(
                 ) {
                   Icon(
                     imageVector = if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                    contentDescription = stringResource(R.string.login_screen_show_password_hint),
+                    contentDescription =
+                      if (showPassword) {
+                        stringResource(R.string.login_screen_hide_password_hint)
+                      } else {
+                        stringResource(R.string.login_screen_show_password_hint)
+                      },
                   )
                 }
               },

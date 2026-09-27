@@ -40,6 +40,7 @@
     <string name="hint_server_url_input">Server URL</string>
     <string name="login_screen_login_input">Login</string>
     <string name="login_screen_show_password_hint">Show password</string>
+    <string name="login_screen_hide_password_hint">Hide password</string>
     <string name="login_screen_password_input">Password</string>
     <string name="login_screen_connect_button_text">Connect</string>
     <string name="player_screen_playback_speed_navigation">Speed</string>
