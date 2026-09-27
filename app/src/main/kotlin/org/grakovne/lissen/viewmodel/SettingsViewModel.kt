@@ -110,6 +110,9 @@ class SettingsViewModel
     private val _preferredPlaybackVolumeBoost = MutableStateFlow(playback.getPlaybackVolumeBoost())
     val preferredPlaybackVolumeBoost: StateFlow<Int> = _preferredPlaybackVolumeBoost.asStateFlow()
 
+    private val _preferredPlaybackSpeed = MutableStateFlow(playback.getPlaybackSpeed())
+    val preferredPlaybackSpeed: StateFlow<Float> = _preferredPlaybackSpeed.asStateFlow()
+
     private val _equalizer = MutableStateFlow(playback.getEqualizer())
     val equalizer: StateFlow<EqualizerSettings> = _equalizer.asStateFlow()
 
@@ -335,6 +338,12 @@ class SettingsViewModel
       Timber.d("User action: preferPlaybackVolumeBoost $db dB")
       _preferredPlaybackVolumeBoost.value = db
       playback.savePlaybackVolumeBoost(db)
+    }
+
+    fun preferPlaybackSpeed(factor: Float) {
+      Timber.d("User action: preferPlaybackSpeed ${factor}x")
+      _preferredPlaybackSpeed.value = factor
+      playback.savePlaybackSpeed(factor)
     }
 
     fun preferEqualizerGain(

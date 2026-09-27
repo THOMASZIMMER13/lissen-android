@@ -35,6 +35,7 @@ import org.grakovne.lissen.R
 import org.grakovne.lissen.common.restartApplication
 import org.grakovne.lissen.ui.navigation.AppNavigationService
 import org.grakovne.lissen.ui.screens.settings.composable.EqualizerSettingsComposable
+import org.grakovne.lissen.ui.screens.settings.composable.PlaybackSpeedSettingsComposable
 import org.grakovne.lissen.ui.screens.settings.composable.PlaybackVolumeBoostSettingsComposable
 import org.grakovne.lissen.ui.screens.settings.composable.SettingsInfoBanner
 import org.grakovne.lissen.ui.screens.settings.composable.SettingsToggleItem
@@ -80,6 +81,8 @@ fun PlaybackPreferencesScreen(
             .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
       ) {
+        PlaybackSpeedSettingsComposable(viewModel)
+
         PlaybackVolumeBoostSettingsComposable(viewModel)
 
         EqualizerSettingsComposable(viewModel)
