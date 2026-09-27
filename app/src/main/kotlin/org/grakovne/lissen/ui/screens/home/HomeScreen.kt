@@ -57,6 +57,7 @@ fun HomeScreen(
           isFavorite = favorites.contains(book.id),
           onClick = { navController.showPlayer(book.id, book.title, book.subtitle) },
           onToggleFavorite = { viewModel.toggleFavorite(book.id) },
+          onDownload = { viewModel.download(book.id) },
         )
       }
     }
@@ -73,6 +74,7 @@ fun HomeScreen(
           isFavorite = true,
           onClick = { navController.showPlayer(book.id, book.title, null) },
           onToggleFavorite = { viewModel.toggleFavorite(book.id) },
+          onDownload = { viewModel.download(book.id) },
         )
       }
     }
@@ -100,13 +102,15 @@ private fun HomeBookRow(
   isFavorite: Boolean,
   onClick: () -> Unit,
   onToggleFavorite: () -> Unit,
+  onDownload: () -> Unit,
 ) {
-  // Exposed to TalkBack as a custom action (double-tap-and-hold menu), so the whole row stays
-  // a single, simple target while still offering the favorite action.
+  // Exposed to TalkBack as custom actions (double-tap-and-hold menu), so the whole row stays a
+  // single, simple target while still offering favorite and download actions.
   val favoriteActionLabel =
     stringResource(
       if (isFavorite) R.string.home_action_remove_favorite else R.string.home_action_add_favorite,
     )
+  val downloadActionLabel = stringResource(R.string.home_action_download)
 
   Row(
     modifier =
@@ -118,6 +122,10 @@ private fun HomeBookRow(
             listOf(
               CustomAccessibilityAction(favoriteActionLabel) {
                 onToggleFavorite()
+                true
+              },
+              CustomAccessibilityAction(downloadActionLabel) {
+                onDownload()
                 true
               },
             )

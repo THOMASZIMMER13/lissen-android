@@ -1,17 +1,25 @@
 package org.grakovne.lissen.viewmodel
 
+import android.content.Context
+import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.grakovne.lissen.content.LissenMediaProvider
+import org.grakovne.lissen.content.cache.persistent.ContentCachingService
+import org.grakovne.lissen.domain.AllItemsDownloadOption
+import org.grakovne.lissen.domain.ContentCachingTask
+import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.RecentBook
 import org.grakovne.lissen.persistence.preferences.FavoritesPreferences
 import org.grakovne.lissen.persistence.preferences.LibraryPreferences
+import java.io.Serializable
 import javax.inject.Inject
 
 /**
@@ -22,6 +30,7 @@ import javax.inject.Inject
 class HomeViewModel
   @Inject
   constructor(
+    @ApplicationContext private val context: Context,
     private val mediaChannel: LissenMediaProvider,
     private val preferences: LibraryPreferences,
     private val favoritesPreferences: FavoritesPreferences,
@@ -66,6 +75,36 @@ class HomeViewModel
     }
 
     fun toggleFavorite(id: String) = favoritesPreferences.toggleFavorite(id)
+
+    /** Downloads the whole book for offline listening via the foreground caching service. */
+    fun download(id: String) {
+      viewModelScope.launch {
+        mediaChannel
+          .fetchBook(id)
+          .fold(
+            onSuccess = { startCaching(it) },
+            onFailure = { },
+          )
+      }
+    }
+
+    private fun startCaching(item: DetailedItem) {
+      val task =
+        ContentCachingTask(
+          itemId = item.id,
+          options = AllItemsDownloadOption,
+          currentPosition = 0.0,
+          libraryType = item.libraryType,
+        )
+
+      val intent =
+        Intent(context, ContentCachingService::class.java).apply {
+          action = ContentCachingService.CACHE_ITEM_ACTION
+          putExtra(ContentCachingService.CACHING_TASK_EXTRA, task as Serializable)
+        }
+
+      ContentCachingService.requestStart(context, intent)
+    }
   }
 
 /** Minimal display model shared by the Home shelves. */
