@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Collections
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,6 +34,7 @@ import org.grakovne.lissen.ui.screens.home.HomeScreen
 import org.grakovne.lissen.ui.screens.library.LibraryScreen
 import org.grakovne.lissen.ui.screens.login.LoginScreen
 import org.grakovne.lissen.ui.screens.player.PlayerScreen
+import org.grakovne.lissen.ui.screens.search.SearchScreen
 import org.grakovne.lissen.ui.screens.settings.SettingsScreen
 import org.grakovne.lissen.ui.screens.settings.advanced.AdvancedSettingsComposable
 import org.grakovne.lissen.ui.screens.settings.advanced.AppearancePreferencesScreen
@@ -215,10 +215,7 @@ fun AppNavHost(
       }
 
       composable(route = ROUTE_SEARCH) {
-        PlaceholderScreen(
-          title = stringResource(R.string.bottom_tab_search),
-          icon = Icons.Filled.Search,
-        )
+        SearchScreen(navController = navigationService)
       }
 
       composable(route = ROUTE_DOWNLOADS) {

@@ -312,5 +312,7 @@
     <string name="home_section_new">New</string>
     <string name="home_section_favorites">Favorites</string>
     <string name="home_action_download">Download</string>
+    <string name="search_field_hint">Search your library</string>
+    <string name="search_empty_hint">Type to search your library</string>
     <string name="playback_default_speed_title">Default playback speed</string>
 </resources>
