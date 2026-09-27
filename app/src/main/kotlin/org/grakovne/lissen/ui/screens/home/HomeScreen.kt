@@ -1,0 +1,131 @@
+package org.grakovne.lissen.ui.screens.home
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import org.grakovne.lissen.R
+import org.grakovne.lissen.domain.RecentBook
+import org.grakovne.lissen.ui.navigation.AppNavigationService
+import org.grakovne.lissen.viewmodel.HomeViewModel
+
+@Composable
+fun HomeScreen(
+  navController: AppNavigationService,
+  viewModel: HomeViewModel = hiltViewModel(),
+) {
+  LaunchedEffect(Unit) { viewModel.refresh() }
+
+  val continueListening by viewModel.continueListening.collectAsState()
+  val favorites by viewModel.favorites.collectAsState(initial = emptySet())
+
+  LazyColumn(
+    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+  ) {
+    item(key = "section_continue_listening") {
+      SectionHeader(title = stringResource(R.string.library_screen_continue_listening_title))
+    }
+
+    items(continueListening, key = { it.id }) { book ->
+      HomeBookRow(
+        book = book,
+        isFavorite = favorites.contains(book.id),
+        onClick = { navController.showPlayer(book.id, book.title, book.subtitle) },
+        onToggleFavorite = { viewModel.toggleFavorite(book.id) },
+      )
+    }
+  }
+}
+
+/** Section title exposed to screen readers as a heading, so TalkBack can jump between sections. */
+@Composable
+private fun SectionHeader(title: String) {
+  Text(
+    text = title,
+    style = MaterialTheme.typography.titleLarge,
+    fontWeight = FontWeight.SemiBold,
+    modifier =
+      Modifier
+        .padding(top = 16.dp, bottom = 8.dp)
+        .semantics { heading() },
+  )
+}
+
+@Composable
+private fun HomeBookRow(
+  book: RecentBook,
+  isFavorite: Boolean,
+  onClick: () -> Unit,
+  onToggleFavorite: () -> Unit,
+) {
+  // Exposed to TalkBack as a custom action (double-tap-and-hold menu), so the whole row stays
+  // a single, simple target while still offering the favorite action.
+  val favoriteActionLabel =
+    stringResource(
+      if (isFavorite) R.string.home_action_remove_favorite else R.string.home_action_add_favorite,
+    )
+
+  Row(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .clickable(onClick = onClick)
+        .semantics {
+          customActions =
+            listOf(
+              CustomAccessibilityAction(favoriteActionLabel) {
+                onToggleFavorite()
+                true
+              },
+            )
+        }.padding(vertical = 12.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Column(modifier = Modifier.weight(1f)) {
+      Text(
+        text = book.title,
+        style = MaterialTheme.typography.bodyLarge,
+        maxLines = 2,
+      )
+      book.author?.let { author ->
+        Text(
+          text = author,
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          maxLines = 1,
+        )
+      }
+    }
+
+    if (isFavorite) {
+      Icon(
+        imageVector = Icons.Filled.Favorite,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.primary,
+      )
+    }
+  }
+}

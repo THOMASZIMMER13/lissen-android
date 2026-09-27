@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Collections
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -32,6 +31,7 @@ import org.grakovne.lissen.common.NetworkService
 import org.grakovne.lissen.persistence.preferences.PlaybackPreferences
 import org.grakovne.lissen.persistence.preferences.SessionPreferences
 import org.grakovne.lissen.ui.screens.common.PlaceholderScreen
+import org.grakovne.lissen.ui.screens.home.HomeScreen
 import org.grakovne.lissen.ui.screens.library.LibraryScreen
 import org.grakovne.lissen.ui.screens.login.LoginScreen
 import org.grakovne.lissen.ui.screens.player.PlayerScreen
@@ -204,10 +204,7 @@ fun AppNavHost(
       // Bottom-navigation tabs. Downloads reuses the existing cached-items screen; Home,
       // Collections and Search are placeholders until their real screens are built.
       composable(route = ROUTE_HOME) {
-        PlaceholderScreen(
-          title = stringResource(R.string.bottom_tab_home),
-          icon = Icons.Filled.Home,
-        )
+        HomeScreen(navController = navigationService)
       }
 
       composable(route = ROUTE_COLLECTIONS) {
