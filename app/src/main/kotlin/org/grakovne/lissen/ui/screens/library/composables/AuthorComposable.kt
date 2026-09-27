@@ -31,8 +31,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,12 +77,15 @@ fun AuthorComposable(
         .build()
     }
 
+  val expandStateLabel =
+    stringResource(if (expanded) R.string.a11y_expanded else R.string.a11y_collapsed)
+
   Column(modifier = Modifier.fillMaxWidth()) {
     Row(
       modifier =
         Modifier
           .fillMaxWidth()
-          .semantics(mergeDescendants = true) {}
+          .semantics(mergeDescendants = true) { stateDescription = expandStateLabel }
           .clickable(role = Role.Button) { onToggle() }
           .testTag("authorItem_${author.id}")
           .padding(horizontal = 4.dp, vertical = 8.dp),
