@@ -196,6 +196,7 @@
     <string name="settings_screen_client_cert_empty_state_title">Aucun certificat client n\'a été sélectionné</string>
     `<string name="settings_screen_client_cert_install_help_description">Importez le fichier de certificat via la section « Sécurité » ou « VPN » dans les paramètres système de votre appareil</string>`
     <string name="a11y_back">Retour</string>
+    <string name="a11y_item_details">Détails</string>
     <string name="a11y_menu">Menu</string>
     <string name="a11y_search">Rechercher</string>
     <string name="a11y_clear">Effacer</string>

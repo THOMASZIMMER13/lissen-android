@@ -240,7 +240,7 @@ fun PlayerScreen(
                     ) {
                       Icon(
                         imageVector = Search,
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.a11y_search),
                       )
                     }
                   }
@@ -276,7 +276,7 @@ fun PlayerScreen(
                     ) {
                       Icon(
                         imageVector = Icons.Outlined.BookmarkBorder,
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.bookmarks_title),
                       )
                     }
                   }
@@ -291,7 +291,7 @@ fun PlayerScreen(
                     ) {
                       Icon(
                         imageVector = Icons.Outlined.Info,
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.a11y_item_details),
                       )
                     }
                   }
@@ -319,7 +319,7 @@ fun PlayerScreen(
           ) {
             Icon(
               imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-              contentDescription = null,
+              contentDescription = stringResource(R.string.a11y_back),
               tint = colorScheme.onSurface,
             )
           }
