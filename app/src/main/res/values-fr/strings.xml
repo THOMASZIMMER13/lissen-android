@@ -232,5 +232,7 @@
     <string name="home_action_download">Télécharger</string>
     <string name="search_field_hint">Rechercher dans votre bibliothèque</string>
     <string name="search_empty_hint">Saisissez pour rechercher dans votre bibliothèque</string>
+    <string name="downloads_action_delete_series">Supprimer cette série</string>
+    <string name="downloads_action_delete_author">Supprimer tous les livres de cet auteur</string>
     <string name="playback_default_speed_title">Vitesse de lecture par défaut</string>
 </resources>

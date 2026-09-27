@@ -314,5 +314,7 @@
     <string name="home_action_download">Download</string>
     <string name="search_field_hint">Search your library</string>
     <string name="search_empty_hint">Type to search your library</string>
+    <string name="downloads_action_delete_series">Delete this series</string>
+    <string name="downloads_action_delete_author">Delete all by this author</string>
     <string name="playback_default_speed_title">Default playback speed</string>
 </resources>

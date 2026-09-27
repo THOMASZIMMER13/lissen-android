@@ -135,7 +135,7 @@ private fun HomeBookRow(
       Modifier
         .fillMaxWidth()
         .clickable(onClick = onClick)
-        .semantics {
+        .semantics(mergeDescendants = true) {
           customActions =
             listOf(
               CustomAccessibilityAction(favoriteActionLabel) {

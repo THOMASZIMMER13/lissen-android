@@ -134,6 +134,34 @@ class CachingModelView
       contentCachingManager.dropCache(bookId)
     }
 
+    /** Removes every downloaded book of the given series. */
+    suspend fun dropCacheForSeries(
+      libraryId: String,
+      seriesId: String,
+    ) {
+      Timber.d("User action: dropCacheForSeries $seriesId")
+      localCacheRepository
+        .fetchSeriesItems(libraryId, seriesId)
+        .foldAsync(
+          onSuccess = { books -> books.forEach { contentCachingManager.dropCache(it.id) } },
+          onFailure = { },
+        )
+    }
+
+    /** Removes every downloaded book of the given author. */
+    suspend fun dropCacheForAuthor(
+      libraryId: String,
+      authorId: String,
+    ) {
+      Timber.d("User action: dropCacheForAuthor $authorId")
+      localCacheRepository
+        .fetchAuthorItems(libraryId, authorId)
+        .foldAsync(
+          onSuccess = { books -> books.forEach { contentCachingManager.dropCache(it.id) } },
+          onFailure = { },
+        )
+    }
+
     fun stopCaching(item: DetailedItem) {
       Timber.d("User action: stopCaching ${item.id}")
 

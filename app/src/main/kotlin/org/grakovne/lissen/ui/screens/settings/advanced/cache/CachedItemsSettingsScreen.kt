@@ -55,7 +55,9 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -229,6 +231,12 @@ private fun CachedItemComposable(
   val context = LocalContext.current
   var expanded by remember { mutableStateOf(false) }
 
+  // Precompute labels here (stringResource is not available inside the semantics lambda).
+  val deleteSeriesLabel = stringResource(R.string.downloads_action_delete_series)
+  val deleteAuthorLabel = stringResource(R.string.downloads_action_delete_author)
+  val seriesId = book.series.firstOrNull()?.id
+  val authorName = book.author
+
   val imageRequest =
     remember(book.id) {
       ImageRequest
@@ -242,8 +250,35 @@ private fun CachedItemComposable(
     modifier =
       Modifier
         .fillMaxWidth()
-        .semantics(mergeDescendants = true) {}
-        .clickable(role = Role.Button) { expanded = expanded.not() }
+        .semantics(mergeDescendants = true) {
+          // TalkBack custom actions (double-tap-and-hold): bulk-delete this series or author.
+          val actions = mutableListOf<CustomAccessibilityAction>()
+          if (seriesId != null) {
+            actions.add(
+              CustomAccessibilityAction(deleteSeriesLabel) {
+                scope.launch {
+                  viewModel.dropCacheForSeries(book.libraryId.orEmpty(), seriesId)
+                  onItemRemoved()
+                }
+                true
+              },
+            )
+          }
+          if (!authorName.isNullOrBlank()) {
+            actions.add(
+              CustomAccessibilityAction(deleteAuthorLabel) {
+                scope.launch {
+                  viewModel.dropCacheForAuthor(book.libraryId.orEmpty(), authorName)
+                  onItemRemoved()
+                }
+                true
+              },
+            )
+          }
+          if (actions.isNotEmpty()) {
+            customActions = actions
+          }
+        }.clickable(role = Role.Button) { expanded = expanded.not() }
         .padding(horizontal = 16.dp, vertical = 8.dp),
   ) {
     Column {

@@ -93,7 +93,7 @@ private fun SearchResultRow(
       Modifier
         .fillMaxWidth()
         .clickable(onClick = onClick)
-        .semantics {
+        .semantics(mergeDescendants = true) {
           customActions =
             listOf(
               CustomAccessibilityAction(favoriteActionLabel) {
