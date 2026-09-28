@@ -237,9 +237,23 @@
     <string name="home_section_new">Nouveautés</string>
     <string name="home_section_favorites">Favoris</string>
     <string name="home_action_download">Télécharger</string>
+    <string name="player_screen_download_in_progress">Téléchargement : %1$d %%</string>
+    <string name="a11y_timer_off">Désactiver le minuteur</string>
+    <string name="a11y_delete_local_url">Supprimer cette adresse locale</string>
+    <string name="home_title">Accueil</string>
+    <string name="home_favorite_badge">Favori</string>
+    <string name="home_empty">Rien pour le moment. Ajoutez des livres à votre bibliothèque pour les voir ici.</string>
+    <plurals name="home_section_books_count">
+        <item quantity="one">%d livre</item>
+        <item quantity="other">%d livres</item>
+    </plurals>
     <string name="search_field_hint">Rechercher dans votre bibliothèque</string>
     <string name="search_empty_hint">Saisissez pour rechercher dans votre bibliothèque</string>
     <string name="downloads_action_delete_series">Supprimer cette série</string>
     <string name="downloads_action_delete_author">Supprimer tous les livres de cet auteur</string>
+    <string name="downloads_action_delete_book">Supprimer ce livre</string>
+    <string name="downloads_group_no_series">Sans série</string>
+    <string name="downloads_unknown_author">Auteur inconnu</string>
+    <string name="downloads_book_position">Tome %1$s</string>
     <string name="playback_default_speed_title">Vitesse de lecture par défaut</string>
 </resources>

@@ -24,7 +24,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -83,13 +87,36 @@ fun TimerComposable(
           horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
           OptionPresets.forEach { value ->
+            val isSelected = currentOption.isSame(value)
+            // Spoken label: "Disable timer" for the off preset, "N minutes" for a duration.
+            val optionDescription =
+              when (value) {
+                is DurationTimerOption -> {
+                  pluralStringResource(
+                    R.plurals.timer_option_after_time,
+                    value.duration,
+                    value.duration,
+                  )
+                }
+
+                else -> {
+                  stringResource(R.string.a11y_timer_off)
+                }
+              }
+
             FilledTonalButton(
               onClick = {
                 withHaptic(view) {
                   onOptionSelected(value)
                 }
               },
-              modifier = Modifier.size(56.dp),
+              modifier =
+                Modifier
+                  .size(56.dp)
+                  .semantics(mergeDescendants = true) {
+                    contentDescription = optionDescription
+                    selected = isSelected
+                  },
               shape = CircleShape,
               colors =
                 ButtonDefaults.filledTonalButtonColors(

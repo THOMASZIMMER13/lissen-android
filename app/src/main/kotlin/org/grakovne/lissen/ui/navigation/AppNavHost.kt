@@ -226,6 +226,7 @@ fun AppNavHost(
           imageLoader = imageLoader,
           titleRes = R.string.bottom_tab_downloads,
           showBackButton = false,
+          grouped = true,
         )
       }
 

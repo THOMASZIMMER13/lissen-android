@@ -29,6 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -292,9 +294,12 @@ private fun DownloadProgressIcon(
 ) {
   if (cacheState.status is CacheStatus.Caching) {
     val iconSize = size - 2.dp
+    val percent = (cacheState.progress.coerceIn(0.0, 1.0) * 100).toInt()
+    // Announce the active download and its progress; without it the spinner is silent to TalkBack.
+    val progressDescription = stringResource(R.string.player_screen_download_in_progress, percent)
     CircularProgressIndicator(
       progress = { cacheState.progress.coerceIn(0.0, 1.0).toFloat() },
-      modifier = Modifier.size(iconSize),
+      modifier = Modifier.size(iconSize).semantics { contentDescription = progressDescription },
       strokeWidth = iconSize * 0.1f,
       color = colorScheme.primary,
       trackColor = LocalContentColor.current,

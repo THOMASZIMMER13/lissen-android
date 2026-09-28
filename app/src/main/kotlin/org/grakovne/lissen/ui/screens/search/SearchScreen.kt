@@ -21,8 +21,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import org.grakovne.lissen.R
@@ -41,6 +45,14 @@ fun SearchScreen(
   Column(
     modifier = Modifier.fillMaxSize().padding(16.dp),
   ) {
+    // Screen title exposed as a heading, so TalkBack announces the tab on arrival.
+    Text(
+      text = stringResource(R.string.bottom_tab_search),
+      style = MaterialTheme.typography.headlineSmall,
+      fontWeight = FontWeight.Bold,
+      modifier = Modifier.padding(bottom = 12.dp).semantics { heading() },
+    )
+
     OutlinedTextField(
       value = query,
       onValueChange = viewModel::onQueryChange,
@@ -94,6 +106,7 @@ private fun SearchResultRow(
         .fillMaxWidth()
         .clickable(onClick = onClick)
         .semantics(mergeDescendants = true) {
+          role = Role.Button
           customActions =
             listOf(
               CustomAccessibilityAction(favoriteActionLabel) {

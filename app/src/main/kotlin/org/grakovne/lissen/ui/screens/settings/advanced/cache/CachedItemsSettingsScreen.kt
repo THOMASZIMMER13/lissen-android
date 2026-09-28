@@ -38,6 +38,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -91,6 +92,7 @@ fun CachedItemsSettingsScreen(
   imageLoader: ImageLoader,
   titleRes: Int = R.string.settings_screen_cached_items_title,
   showBackButton: Boolean = true,
+  grouped: Boolean = false,
   viewModel: CachingModelView = hiltViewModel(),
   playerViewModel: PlayerViewModel = hiltViewModel(),
 ) {
@@ -99,6 +101,14 @@ fun CachedItemsSettingsScreen(
 
   var pullRefreshing by remember { mutableStateOf(false) }
   val cachedItems = viewModel.libraryPager.collectAsLazyPagingItems()
+  val allCachedItems by viewModel.allCachedItems.collectAsState()
+
+  // The grouped Downloads tab needs the full, unpaged list to build the Author -> Series tree.
+  LaunchedEffect(grouped) {
+    if (grouped) {
+      viewModel.fetchAllCachedItems()
+    }
+  }
 
   fun refreshContent(showPullRefreshing: Boolean) {
     scope.launch {
@@ -115,6 +125,7 @@ fun CachedItemsSettingsScreen(
       withMinimumTime(minimumTime) {
         listOf(
           async { viewModel.fetchCachedItems() },
+          async { if (grouped) viewModel.fetchAllCachedItems() },
         ).awaitAll()
       }
 
@@ -147,12 +158,30 @@ fun CachedItemsSettingsScreen(
           .pullRefresh(pullRefreshState)
           .fillMaxSize(),
     ) {
-      when (cachedItems.itemCount == 0) {
-        true -> {
+      when {
+        grouped -> {
+          when (allCachedItems.isEmpty()) {
+            true -> {
+              CachedItemsFallbackComposable()
+            }
+
+            false -> {
+              GroupedCachedItemsComposable(
+                items = allCachedItems,
+                imageLoader = imageLoader,
+                viewModel = viewModel,
+                playerViewModel = playerViewModel,
+                onChanged = { viewModel.fetchAllCachedItems() },
+              )
+            }
+          }
+        }
+
+        cachedItems.itemCount == 0 -> {
           CachedItemsFallbackComposable()
         }
 
-        false -> {
+        else -> {
           CachedItemsComposable(
             cachedItems = cachedItems,
             imageLoader = imageLoader,

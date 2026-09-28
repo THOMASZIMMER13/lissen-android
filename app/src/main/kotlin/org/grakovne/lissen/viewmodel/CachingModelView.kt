@@ -57,6 +57,11 @@ class CachingModelView
 
     val forceCache = libraryPreferences.forceCacheFlow
 
+    // Full, unpaged list of downloaded books used by the grouped Downloads tab
+    // (Author -> Series -> books). Downloads are few, so loading them all is cheap.
+    private val _allCachedItems = MutableStateFlow<List<DetailedItem>>(emptyList())
+    val allCachedItems: StateFlow<List<DetailedItem>> = _allCachedItems.asStateFlow()
+
     private val _bookCachingProgress = mutableMapOf<String, MutableStateFlow<CacheState>>()
 
     private val pageConfig =
@@ -211,9 +216,36 @@ class CachingModelView
       }
     }
 
+    /** Loads every downloaded book (unpaged) for the grouped Downloads tab. */
+    fun fetchAllCachedItems() {
+      viewModelScope.launch {
+        withContext(Dispatchers.IO) {
+          val accumulated = mutableListOf<DetailedItem>()
+          var page = 0
+          while (true) {
+            val pageItems =
+              localCacheRepository
+                .fetchDetailedItems(pageSize = ALL_ITEMS_PAGE_SIZE, pageNumber = page)
+                .fold(onSuccess = { it.items }, onFailure = { emptyList() })
+
+            accumulated.addAll(pageItems)
+            if (pageItems.size < ALL_ITEMS_PAGE_SIZE) break
+            page++
+          }
+          _allCachedItems.value = accumulated
+        }
+      }
+    }
+
+    /** Removes several downloaded books at once (used by the group-level delete actions). */
+    suspend fun dropCache(itemIds: List<String>) {
+      itemIds.forEach { contentCachingManager.dropCache(it) }
+    }
+
     suspend fun fetchLatestUpdate(libraryId: String) = localCacheRepository.fetchLatestUpdate(libraryId)
 
     companion object {
       private const val PAGE_SIZE = 20
+      private const val ALL_ITEMS_PAGE_SIZE = 100
     }
   }

@@ -19,10 +19,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -43,29 +47,42 @@ fun HomeScreen(
   val favoriteBooks by viewModel.favoriteBooks.collectAsState()
   val newBooks by viewModel.newBooks.collectAsState()
 
+  val isEmpty = continueListening.isEmpty() && newBooks.isEmpty() && favoriteBooks.isEmpty()
+
   LazyColumn(
     modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
   ) {
-    if (newBooks.isNotEmpty()) {
-      item(key = "section_new") {
-        SectionHeader(title = stringResource(R.string.home_section_new))
-      }
+    // Screen title, exposed as the first heading so TalkBack announces where the user landed.
+    item(key = "home_title") {
+      Text(
+        text = stringResource(R.string.home_title),
+        style = MaterialTheme.typography.headlineSmall,
+        fontWeight = FontWeight.Bold,
+        modifier =
+          Modifier
+            .padding(top = 16.dp, bottom = 8.dp)
+            .semantics { heading() },
+      )
+    }
 
-      items(newBooks, key = { "new_${it.id}" }) { book ->
-        HomeBookRow(
-          title = book.title,
-          author = book.author,
-          isFavorite = favorites.contains(book.id),
-          onClick = { navController.showPlayer(book.id, book.title, null) },
-          onToggleFavorite = { viewModel.toggleFavorite(book.id) },
-          onDownload = { viewModel.download(book.id) },
+    if (isEmpty) {
+      item(key = "home_empty") {
+        Text(
+          text = stringResource(R.string.home_empty),
+          style = MaterialTheme.typography.bodyLarge,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
         )
       }
     }
 
+    // "Continue listening" first: the most common daily action is resuming the current book.
     if (continueListening.isNotEmpty()) {
       item(key = "section_continue_listening") {
-        SectionHeader(title = stringResource(R.string.library_screen_continue_listening_title))
+        SectionHeader(
+          title = stringResource(R.string.library_screen_continue_listening_title),
+          count = continueListening.size,
+        )
       }
 
       items(continueListening, key = { "continue_${it.id}" }) { book ->
@@ -80,9 +97,32 @@ fun HomeScreen(
       }
     }
 
+    if (newBooks.isNotEmpty()) {
+      item(key = "section_new") {
+        SectionHeader(
+          title = stringResource(R.string.home_section_new),
+          count = newBooks.size,
+        )
+      }
+
+      items(newBooks, key = { "new_${it.id}" }) { book ->
+        HomeBookRow(
+          title = book.title,
+          author = book.author,
+          isFavorite = favorites.contains(book.id),
+          onClick = { navController.showPlayer(book.id, book.title, null) },
+          onToggleFavorite = { viewModel.toggleFavorite(book.id) },
+          onDownload = { viewModel.download(book.id) },
+        )
+      }
+    }
+
     if (favoriteBooks.isNotEmpty()) {
       item(key = "section_favorites") {
-        SectionHeader(title = stringResource(R.string.home_section_favorites))
+        SectionHeader(
+          title = stringResource(R.string.home_section_favorites),
+          count = favoriteBooks.size,
+        )
       }
 
       items(favoriteBooks, key = { "favorite_${it.id}" }) { book ->
@@ -99,9 +139,18 @@ fun HomeScreen(
   }
 }
 
-/** Section title exposed to screen readers as a heading, so TalkBack can jump between sections. */
+/**
+ * Section title exposed to screen readers as a heading, so TalkBack can jump between sections.
+ * The item count is folded into the spoken label ("New, 8 books") so the user knows how much
+ * content follows before swiping into it.
+ */
 @Composable
-private fun SectionHeader(title: String) {
+private fun SectionHeader(
+  title: String,
+  count: Int,
+) {
+  val countText = pluralStringResource(R.plurals.home_section_books_count, count, count)
+
   Text(
     text = title,
     style = MaterialTheme.typography.titleLarge,
@@ -109,7 +158,10 @@ private fun SectionHeader(title: String) {
     modifier =
       Modifier
         .padding(top = 16.dp, bottom = 8.dp)
-        .semantics { heading() },
+        .semantics {
+          heading()
+          contentDescription = "$title, $countText"
+        },
   )
 }
 
@@ -129,6 +181,7 @@ private fun HomeBookRow(
       if (isFavorite) R.string.home_action_remove_favorite else R.string.home_action_add_favorite,
     )
   val downloadActionLabel = stringResource(R.string.home_action_download)
+  val favoriteBadge = stringResource(R.string.home_favorite_badge)
 
   Row(
     modifier =
@@ -136,6 +189,7 @@ private fun HomeBookRow(
         .fillMaxWidth()
         .clickable(onClick = onClick)
         .semantics(mergeDescendants = true) {
+          role = Role.Button
           customActions =
             listOf(
               CustomAccessibilityAction(favoriteActionLabel) {
@@ -169,7 +223,8 @@ private fun HomeBookRow(
     if (isFavorite) {
       Icon(
         imageVector = Icons.Filled.Favorite,
-        contentDescription = null,
+        // Announced by TalkBack (via the merged row) so the favorite state is spoken, not just shown.
+        contentDescription = favoriteBadge,
         tint = MaterialTheme.colorScheme.primary,
       )
     }

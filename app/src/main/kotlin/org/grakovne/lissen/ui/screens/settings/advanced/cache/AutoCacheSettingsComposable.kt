@@ -33,6 +33,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -157,8 +160,9 @@ private fun AutoCacheOptionsSheet(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
+          val offLabel = stringResource(R.string.a11y_off)
           presetButtons.forEach { preset ->
-            val selected =
+            val selectedPreset =
               when (preset) {
                 null -> value <= OFF_VALUE
                 else -> value == preset
@@ -171,14 +175,21 @@ private fun AutoCacheOptionsSheet(
                   onOptionSelected(value.toDownloadOption())
                 }
               },
-              modifier = Modifier.size(56.dp),
+              modifier =
+                Modifier
+                  .size(56.dp)
+                  // Announce the selected preset; label the icon-only "off" button (else it is silent).
+                  .semantics {
+                    selected = selectedPreset
+                    if (preset == null) contentDescription = offLabel
+                  },
               shape = CircleShape,
               colors =
                 ButtonDefaults.filledTonalButtonColors(
                   containerColor =
-                    if (selected) colorScheme.primary else colorScheme.surfaceContainer,
+                    if (selectedPreset) colorScheme.primary else colorScheme.surfaceContainer,
                   contentColor =
-                    if (selected) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
+                    if (selectedPreset) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
                 ),
               contentPadding = PaddingValues(0.dp),
             ) {
@@ -195,7 +206,7 @@ private fun AutoCacheOptionsSheet(
                 Text(
                   text = "$preset",
                   style =
-                    if (selected) {
+                    if (selectedPreset) {
                       typography.labelMedium.copy(fontWeight = FontWeight.Bold)
                     } else {
                       typography.labelMedium

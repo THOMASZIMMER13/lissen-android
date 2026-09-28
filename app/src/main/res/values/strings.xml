@@ -319,9 +319,23 @@
     <string name="home_section_new">New</string>
     <string name="home_section_favorites">Favorites</string>
     <string name="home_action_download">Download</string>
+    <string name="player_screen_download_in_progress">Downloading, %1$d%%</string>
+    <string name="a11y_timer_off">Disable timer</string>
+    <string name="a11y_delete_local_url">Delete this local address</string>
+    <string name="home_title">Home</string>
+    <string name="home_favorite_badge">Favorite</string>
+    <string name="home_empty">Nothing here yet. Add books to your library to see them here.</string>
+    <plurals name="home_section_books_count">
+        <item quantity="one">%d book</item>
+        <item quantity="other">%d books</item>
+    </plurals>
     <string name="search_field_hint">Search your library</string>
     <string name="search_empty_hint">Type to search your library</string>
     <string name="downloads_action_delete_series">Delete this series</string>
     <string name="downloads_action_delete_author">Delete all by this author</string>
+    <string name="downloads_action_delete_book">Delete this book</string>
+    <string name="downloads_group_no_series">No series</string>
+    <string name="downloads_unknown_author">Unknown author</string>
+    <string name="downloads_book_position">Book %1$s</string>
     <string name="playback_default_speed_title">Default playback speed</string>
 </resources>
