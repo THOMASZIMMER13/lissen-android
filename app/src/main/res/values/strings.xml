@@ -324,6 +324,8 @@
     <string name="a11y_delete_local_url">Delete this local address</string>
     <string name="home_title">Home</string>
     <string name="home_favorite_badge">Favorite</string>
+    <string name="home_progress_percent">%1$d%% listened</string>
+    <string name="home_loading">Loading…</string>
     <string name="home_empty">Nothing here yet. Add books to your library to see them here.</string>
     <plurals name="home_section_books_count">
         <item quantity="one">%d book</item>

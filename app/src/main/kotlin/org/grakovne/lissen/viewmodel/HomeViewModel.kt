@@ -46,6 +46,9 @@ class HomeViewModel
     private val _newBooks = MutableStateFlow<List<HomeShelfItem>>(emptyList())
     val newBooks: StateFlow<List<HomeShelfItem>> = _newBooks.asStateFlow()
 
+    private val _loading = MutableStateFlow(false)
+    val loading: StateFlow<Boolean> = _loading.asStateFlow()
+
     init {
       // Keep the resolved favorites shelf in sync as favorites are added/removed.
       viewModelScope.launch {
@@ -55,15 +58,18 @@ class HomeViewModel
 
     fun refresh() {
       val libraryId = preferences.getPreferredLibrary()?.id ?: return
+      // A single coroutine so `loading` flips to false only once both shelves are resolved,
+      // which drives the polite "loading" announcement for screen readers.
       viewModelScope.launch {
+        _loading.value = true
+
         mediaChannel
           .fetchRecentListenedBooks(libraryId)
           .fold(
             onSuccess = { _continueListening.value = it },
             onFailure = { },
           )
-      }
-      viewModelScope.launch {
+
         mediaChannel
           .fetchRecentlyAddedBooks(libraryId)
           .fold(
@@ -72,6 +78,8 @@ class HomeViewModel
             },
             onFailure = { },
           )
+
+        _loading.value = false
       }
     }
 

@@ -242,6 +242,8 @@
     <string name="a11y_delete_local_url">Supprimer cette adresse locale</string>
     <string name="home_title">Accueil</string>
     <string name="home_favorite_badge">Favori</string>
+    <string name="home_progress_percent">%1$d %% écouté</string>
+    <string name="home_loading">Chargement…</string>
     <string name="home_empty">Rien pour le moment. Ajoutez des livres à votre bibliothèque pour les voir ici.</string>
     <plurals name="home_section_books_count">
         <item quantity="one">%d livre</item>

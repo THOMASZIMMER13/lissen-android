@@ -22,12 +22,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -46,6 +49,7 @@ fun HomeScreen(
   val favorites by viewModel.favorites.collectAsState(initial = emptySet())
   val favoriteBooks by viewModel.favoriteBooks.collectAsState()
   val newBooks by viewModel.newBooks.collectAsState()
+  val loading by viewModel.loading.collectAsState()
 
   val isEmpty = continueListening.isEmpty() && newBooks.isEmpty() && favoriteBooks.isEmpty()
 
@@ -66,12 +70,18 @@ fun HomeScreen(
     }
 
     if (isEmpty) {
-      item(key = "home_empty") {
+      item(key = "home_status") {
+        // Polite live region: announces "Loading…" then the content once it arrives, so a
+        // screen-reader user is not left in silence while the shelves are being fetched.
         Text(
-          text = stringResource(R.string.home_empty),
+          text = stringResource(if (loading) R.string.home_loading else R.string.home_empty),
           style = MaterialTheme.typography.bodyLarge,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .padding(vertical = 24.dp)
+              .semantics { liveRegion = LiveRegionMode.Polite },
         )
       }
     }
@@ -93,6 +103,7 @@ fun HomeScreen(
           onClick = { navController.showPlayer(book.id, book.title, book.subtitle) },
           onToggleFavorite = { viewModel.toggleFavorite(book.id) },
           onDownload = { viewModel.download(book.id) },
+          progressPercent = book.listenedPercentage,
         )
       }
     }
@@ -173,6 +184,7 @@ private fun HomeBookRow(
   onClick: () -> Unit,
   onToggleFavorite: () -> Unit,
   onDownload: () -> Unit,
+  progressPercent: Int? = null,
 ) {
   // Exposed to TalkBack as custom actions (double-tap-and-hold menu), so the whole row stays a
   // single, simple target while still offering favorite and download actions.
@@ -182,6 +194,8 @@ private fun HomeBookRow(
     )
   val downloadActionLabel = stringResource(R.string.home_action_download)
   val favoriteBadge = stringResource(R.string.home_favorite_badge)
+  // Progress is spoken as the row's state ("45% listened") instead of being a separate swipe stop.
+  val progressText = progressPercent?.let { stringResource(R.string.home_progress_percent, it) }
 
   Row(
     modifier =
@@ -190,6 +204,9 @@ private fun HomeBookRow(
         .clickable(onClick = onClick)
         .semantics(mergeDescendants = true) {
           role = Role.Button
+          if (progressText != null) {
+            stateDescription = progressText
+          }
           customActions =
             listOf(
               CustomAccessibilityAction(favoriteActionLabel) {
