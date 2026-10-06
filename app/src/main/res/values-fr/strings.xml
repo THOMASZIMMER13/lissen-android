@@ -253,6 +253,8 @@
     <string name="search_empty_hint">Saisissez pour rechercher dans votre bibliothèque</string>
     <string name="downloads_action_delete_series">Supprimer cette série</string>
     <string name="downloads_action_delete_author">Supprimer tous les livres de cet auteur</string>
+    <string name="downloads_downloading_section">Téléchargement en cours</string>
+    <string name="downloads_progress_percent">%1$d %%</string>
     <string name="downloads_action_delete_book">Supprimer ce livre</string>
     <string name="downloads_group_no_series">Sans série</string>
     <string name="downloads_unknown_author">Auteur inconnu</string>

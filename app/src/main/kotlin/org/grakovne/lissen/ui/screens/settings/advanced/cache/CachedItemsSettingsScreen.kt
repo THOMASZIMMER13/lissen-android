@@ -32,6 +32,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.MaterialTheme.typography
 import androidx.compose.material3.Scaffold
@@ -61,6 +62,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -83,6 +85,7 @@ import org.grakovne.lissen.ui.components.withScrollbar
 import org.grakovne.lissen.ui.extensions.withMinimumTime
 import org.grakovne.lissen.ui.screens.settings.composable.SettingsTopAppBar
 import org.grakovne.lissen.viewmodel.CachingModelView
+import org.grakovne.lissen.viewmodel.DownloadingItem
 import org.grakovne.lissen.viewmodel.PlayerViewModel
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterialApi::class)
@@ -102,6 +105,7 @@ fun CachedItemsSettingsScreen(
   var pullRefreshing by remember { mutableStateOf(false) }
   val cachedItems = viewModel.libraryPager.collectAsLazyPagingItems()
   val allCachedItems by viewModel.allCachedItems.collectAsState()
+  val activeDownloads by viewModel.activeDownloads.collectAsState()
 
   // The grouped Downloads tab needs the full, unpaged list to build the Author -> Series tree.
   LaunchedEffect(grouped) {
@@ -150,54 +154,60 @@ fun CachedItemsSettingsScreen(
       )
     },
   ) { innerPadding ->
-    Box(
-      modifier =
-        Modifier
-          .padding(innerPadding)
-          .testTag("libraryScreen")
-          .pullRefresh(pullRefreshState)
-          .fillMaxSize(),
-    ) {
-      when {
-        grouped -> {
-          when (allCachedItems.isEmpty()) {
-            true -> {
-              CachedItemsFallbackComposable()
-            }
+    Column(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
+      if (activeDownloads.isNotEmpty()) {
+        DownloadingSection(activeDownloads = activeDownloads)
+      }
 
-            false -> {
-              GroupedCachedItemsComposable(
-                items = allCachedItems,
-                imageLoader = imageLoader,
-                viewModel = viewModel,
-                playerViewModel = playerViewModel,
-                onChanged = { viewModel.fetchAllCachedItems() },
-              )
+      Box(
+        modifier =
+          Modifier
+            .weight(1f)
+            .testTag("libraryScreen")
+            .pullRefresh(pullRefreshState)
+            .fillMaxSize(),
+      ) {
+        when {
+          grouped -> {
+            when (allCachedItems.isEmpty()) {
+              true -> {
+                CachedItemsFallbackComposable()
+              }
+
+              false -> {
+                GroupedCachedItemsComposable(
+                  items = allCachedItems,
+                  imageLoader = imageLoader,
+                  viewModel = viewModel,
+                  playerViewModel = playerViewModel,
+                  onChanged = { viewModel.fetchAllCachedItems() },
+                )
+              }
             }
+          }
+
+          cachedItems.itemCount == 0 -> {
+            CachedItemsFallbackComposable()
+          }
+
+          else -> {
+            CachedItemsComposable(
+              cachedItems = cachedItems,
+              imageLoader = imageLoader,
+              viewModel = viewModel,
+              playerViewModel = playerViewModel,
+              onItemRemoved = { refreshContent(showPullRefreshing = false) },
+            )
           }
         }
 
-        cachedItems.itemCount == 0 -> {
-          CachedItemsFallbackComposable()
-        }
-
-        else -> {
-          CachedItemsComposable(
-            cachedItems = cachedItems,
-            imageLoader = imageLoader,
-            viewModel = viewModel,
-            playerViewModel = playerViewModel,
-            onItemRemoved = { refreshContent(showPullRefreshing = false) },
-          )
-        }
+        PullRefreshIndicator(
+          refreshing = pullRefreshing,
+          state = pullRefreshState,
+          contentColor = colorScheme.primary,
+          modifier = Modifier.align(Alignment.TopCenter),
+        )
       }
-
-      PullRefreshIndicator(
-        refreshing = pullRefreshing,
-        state = pullRefreshState,
-        contentColor = colorScheme.primary,
-        modifier = Modifier.align(Alignment.TopCenter),
-      )
     }
   }
 }
@@ -516,3 +526,63 @@ private suspend fun dropCache(
 private val thumbnailSize = 64.dp
 private val spacing = 16.dp
 private val chapterIndent = thumbnailSize + spacing
+
+/**
+ * "Downloading" section shown at the top of the Downloads tab: for each book being downloaded,
+ * its title, an exact percentage and a progress bar. Each row is merged into one node whose
+ * stateDescription carries the percentage, so TalkBack announces "Title, 45%".
+ */
+@Composable
+private fun DownloadingSection(activeDownloads: List<DownloadingItem>) {
+  Column(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .padding(horizontal = 16.dp, vertical = 8.dp),
+  ) {
+    Text(
+      text = stringResource(R.string.downloads_downloading_section),
+      style = typography.titleMedium,
+      fontWeight = FontWeight.SemiBold,
+      modifier =
+        Modifier
+          .padding(vertical = 8.dp)
+          .semantics { heading() },
+    )
+
+    activeDownloads.forEach { item ->
+      val percent = (item.progress * 100).toInt().coerceIn(0, 100)
+      val percentText = stringResource(R.string.downloads_progress_percent, percent)
+
+      Column(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp)
+            .semantics(mergeDescendants = true) { stateDescription = percentText },
+      ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Text(
+            text = item.title,
+            style = typography.bodyMedium,
+            maxLines = 2,
+            modifier = Modifier.weight(1f),
+          )
+          Text(
+            text = percentText,
+            style = typography.bodyMedium,
+            color = colorScheme.onSurfaceVariant,
+          )
+        }
+
+        LinearProgressIndicator(
+          progress = { item.progress.toFloat().coerceIn(0f, 1f) },
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .padding(top = 4.dp),
+        )
+      }
+    }
+  }
+}

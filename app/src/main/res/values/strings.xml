@@ -335,6 +335,8 @@
     <string name="search_empty_hint">Type to search your library</string>
     <string name="downloads_action_delete_series">Delete this series</string>
     <string name="downloads_action_delete_author">Delete all by this author</string>
+    <string name="downloads_downloading_section">Downloading</string>
+    <string name="downloads_progress_percent">%1$d%%</string>
     <string name="downloads_action_delete_book">Delete this book</string>
     <string name="downloads_group_no_series">No series</string>
     <string name="downloads_unknown_author">Unknown author</string>

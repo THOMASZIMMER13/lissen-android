@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.content.cache.persistent.CacheState
 import org.grakovne.lissen.content.cache.persistent.CachingSessionRegistry
 import org.grakovne.lissen.content.cache.persistent.ContentCachingManager
@@ -43,6 +44,7 @@ class CachingModelView
   @Inject
   constructor(
     @param:ApplicationContext private val context: Context,
+    private val mediaProvider: LissenMediaProvider,
     private val localCacheRepository: LocalCacheRepository,
     private val contentCachingProgress: ContentCachingProgress,
     private val contentCachingManager: ContentCachingManager,
@@ -63,6 +65,11 @@ class CachingModelView
     val allCachedItems: StateFlow<List<DetailedItem>> = _allCachedItems.asStateFlow()
 
     private val _bookCachingProgress = mutableMapOf<String, MutableStateFlow<CacheState>>()
+
+    // Books currently downloading, with their live progress, shown at the top of the Downloads tab.
+    private val _activeDownloads = MutableStateFlow<List<DownloadingItem>>(emptyList())
+    val activeDownloads: StateFlow<List<DownloadingItem>> = _activeDownloads.asStateFlow()
+    private val downloadTitles = mutableMapOf<String, String>()
 
     private val pageConfig =
       PagingConfig(
@@ -92,8 +99,46 @@ class CachingModelView
               MutableStateFlow(progress)
             }
           flow.value = progress
+          updateActiveDownloads(itemId, progress)
         }
       }
+    }
+
+    private suspend fun updateActiveDownloads(
+      itemId: String,
+      state: CacheState,
+    ) {
+      when (state.status) {
+        CacheStatus.Caching -> {
+          val title = downloadTitles[itemId] ?: resolveTitle(itemId)
+          val updated = _activeDownloads.value.toMutableList()
+          val index = updated.indexOfFirst { it.id == itemId }
+          val entry = DownloadingItem(id = itemId, title = title, progress = state.progress)
+          if (index >= 0) updated[index] = entry else updated.add(entry)
+          _activeDownloads.value = updated
+        }
+
+        CacheStatus.Completed, CacheStatus.Error -> {
+          _activeDownloads.value = _activeDownloads.value.filterNot { it.id == itemId }
+          downloadTitles.remove(itemId)
+          if (state.status == CacheStatus.Completed) {
+            fetchCachedItems()
+          }
+        }
+
+        CacheStatus.Idle -> {
+          Unit
+        }
+      }
+    }
+
+    private suspend fun resolveTitle(itemId: String): String {
+      val title =
+        mediaProvider
+          .fetchBook(itemId)
+          .fold(onSuccess = { it.title }, onFailure = { itemId })
+      downloadTitles[itemId] = title
+      return title
     }
 
     suspend fun clearShortTermCache() {
@@ -249,3 +294,10 @@ class CachingModelView
       private const val ALL_ITEMS_PAGE_SIZE = 100
     }
   }
+
+/** A book currently being downloaded, with live progress in the 0.0..1.0 range. */
+data class DownloadingItem(
+  val id: String,
+  val title: String,
+  val progress: Double,
+)
