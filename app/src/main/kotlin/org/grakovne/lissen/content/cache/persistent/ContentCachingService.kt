@@ -4,7 +4,9 @@ import android.app.ForegroundServiceStartNotAllowedException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.PowerManager
 import androidx.core.app.ServiceCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
@@ -44,6 +46,11 @@ class ContentCachingService : LifecycleService() {
   @Volatile
   private var stopping = false
 
+  // Keep the CPU and Wi-Fi radio awake while downloading so caching does not
+  // stall when the screen is locked or the app is sent to the background.
+  private var wakeLock: PowerManager.WakeLock? = null
+  private var wifiLock: WifiManager.WifiLock? = null
+
   override fun onStartCommand(
     intent: Intent?,
     flags: Int,
@@ -71,7 +78,34 @@ class ContentCachingService : LifecycleService() {
         notification,
         ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
       )
+      acquireLocks()
     }
+  }
+
+  @Suppress("DEPRECATION")
+  private fun acquireLocks() {
+    if (wakeLock?.isHeld != true) {
+      wakeLock =
+        (getSystemService(Context.POWER_SERVICE) as PowerManager)
+          .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "lissen:caching")
+          .apply { setReferenceCounted(false) }
+      wakeLock?.acquire(WAKE_LOCK_TIMEOUT_MS)
+    }
+
+    if (wifiLock?.isHeld != true) {
+      wifiLock =
+        (applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager)
+          .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "lissen:caching")
+          .apply { setReferenceCounted(false) }
+      wifiLock?.acquire()
+    }
+  }
+
+  private fun releaseLocks() {
+    wakeLock?.takeIf { it.isHeld }?.release()
+    wakeLock = null
+    wifiLock?.takeIf { it.isHeld }?.release()
+    wifiLock = null
   }
 
   private fun rejectStart(intent: Intent) {
@@ -179,6 +213,7 @@ class ContentCachingService : LifecycleService() {
       Timber.w("Caching service destroyed with unfinished sessions: $leftovers")
     }
 
+    releaseLocks()
     super.onDestroy()
   }
 
@@ -195,6 +230,7 @@ class ContentCachingService : LifecycleService() {
       }
     }
 
+    releaseLocks()
     stopSelf()
     Timber.d("All tasks finished, stopping foreground service")
   }
@@ -203,6 +239,9 @@ class ContentCachingService : LifecycleService() {
     const val CACHE_ITEM_ACTION = "org.grakovne.lissen.CACHE_ITEM_ACTION"
 
     const val CACHING_TASK_EXTRA = "CACHING_TASK_EXTRA"
+
+    // Safety net so a stuck download can never hold the CPU awake forever.
+    private const val WAKE_LOCK_TIMEOUT_MS = 2 * 60 * 60 * 1000L
 
     fun requestStart(
       context: Context,

@@ -54,6 +54,7 @@ import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.ui.components.AsyncShimmeringImage
 import org.grakovne.lissen.ui.components.BookCoverKey
 import org.grakovne.lissen.ui.components.ImageFetcher.Companion.LocalOnlyKey
+import org.grakovne.lissen.ui.navigation.AppNavigationService
 import org.grakovne.lissen.viewmodel.CachingModelView
 import org.grakovne.lissen.viewmodel.PlayerViewModel
 
@@ -144,6 +145,7 @@ fun GroupedCachedItemsComposable(
   imageLoader: ImageLoader,
   viewModel: CachingModelView,
   playerViewModel: PlayerViewModel,
+  navController: AppNavigationService?,
   onChanged: () -> Unit,
 ) {
   val unknownAuthorLabel = stringResource(R.string.downloads_unknown_author)
@@ -189,6 +191,7 @@ fun GroupedCachedItemsComposable(
                 imageLoader = imageLoader,
                 viewModel = viewModel,
                 playerViewModel = playerViewModel,
+                navController = navController,
                 onChanged = onChanged,
               )
             }
@@ -321,6 +324,7 @@ private fun BookLeafRow(
   imageLoader: ImageLoader,
   viewModel: CachingModelView,
   playerViewModel: PlayerViewModel,
+  navController: AppNavigationService?,
   onChanged: () -> Unit,
 ) {
   val view: View = LocalView.current
@@ -355,7 +359,9 @@ private fun BookLeafRow(
     modifier =
       Modifier
         .fillMaxWidth()
-        .semantics(mergeDescendants = true) {
+        .clickable(role = Role.Button) {
+          navController?.showPlayer(book.id, book.title, book.subtitle)
+        }.semantics(mergeDescendants = true) {
           customActions =
             listOf(
               CustomAccessibilityAction(deleteBookLabel) {

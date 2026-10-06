@@ -227,6 +227,7 @@ fun AppNavHost(
           titleRes = R.string.bottom_tab_downloads,
           showBackButton = false,
           grouped = true,
+          navController = navigationService,
         )
       }
 
