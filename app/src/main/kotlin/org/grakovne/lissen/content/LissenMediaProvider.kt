@@ -8,6 +8,7 @@ import org.grakovne.lissen.channel.common.MediaChannel
 import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.common.LibraryGrouping
+import org.grakovne.lissen.common.NetworkService
 import org.grakovne.lissen.content.cache.persistent.LocalCacheRepository
 import org.grakovne.lissen.content.cache.temporary.CachedBookmarkProvider
 import org.grakovne.lissen.content.cache.temporary.CachedCoverProvider
@@ -41,6 +42,7 @@ class LissenMediaProvider
     private val cachedCoverProvider: CachedCoverProvider,
     private val cachedBookmarkProvider: CachedBookmarkProvider,
     private val conditionalCache: ConditionalCache,
+    private val networkService: NetworkService,
   ) {
     suspend fun dropBookmark(bookmark: Bookmark) {
       Timber.d("Dropping bookmark for ${bookmark.libraryItemId} at position=${bookmark.totalPosition.toInt()}s")
@@ -327,16 +329,15 @@ class LissenMediaProvider
     ): OperationResult<DetailedItem> {
       Timber.d("Fetching book: bookId=$bookId, libraryType=$libraryType")
 
+      // The server drives the playback position: whenever the device is online we read the
+      // item from the server (regardless of the force-cache preference) and keep the server
+      // position UNLESS the local copy holds a strictly more recent position — i.e. offline
+      // listening not yet pushed back. That newer-of-the-two merge makes the server win for
+      // genuine cross-device updates while never losing offline progress. When the server is
+      // unreachable we fall back to the local copy, so a downloaded book still resumes offline.
       val fetched: OperationResult<DetailedItem> =
-        when (preferences.isForceCache()) {
+        when (networkService.isNetworkAvailable()) {
           true -> {
-            localCacheRepository
-              .fetchBook(bookId)
-              ?.let { OperationResult.Success(it) }
-              ?: OperationResult.Error(OperationError.InternalError)
-          }
-
-          false -> {
             provideChannelFor(libraryType)
               .fetchBook(bookId)
               .map { ChapterOrdering.canonical(it) }
@@ -350,6 +351,13 @@ class LissenMediaProvider
                     ?: error
                 },
               )
+          }
+
+          false -> {
+            localCacheRepository
+              .fetchBook(bookId)
+              ?.let { OperationResult.Success(it) }
+              ?: OperationResult.Error(OperationError.InternalError)
           }
         }
 
@@ -524,8 +532,10 @@ class LissenMediaProvider
     }
 
     /**
-     * Both progresses are canonical positions: the cache only ever stores canonical ones and
-     * the channel item has been canonicalized before getting here.
+     * Keeps whichever playback position was updated most recently. Both are canonical: the
+     * cache only ever stores canonical positions and the channel item has been canonicalized
+     * before getting here. The server position wins for real cross-device updates, while a
+     * more recent local position (offline listening not yet synced) is preserved.
      */
     private suspend fun mergeLocalItemProgress(detailedItem: DetailedItem): DetailedItem {
       val cachedProgress = localCacheRepository.fetchPlayingItemProgress(detailedItem.id)
