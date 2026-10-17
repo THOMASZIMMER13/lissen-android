@@ -111,10 +111,16 @@ class LissenMediaProvider
         "Syncing progress: bookId=${detailedItem.id}, totalTime=${progress.currentTotalTime.toInt()}s, listened=${timeListened.toInt()}s",
       )
 
-      localCacheRepository.syncProgress(detailedItem, progress)
+      // written as pending first: if the server never gets it, the queue sends it later
+      val written = localCacheRepository.syncProgress(detailedItem, progress)
 
       return provideChannelFor(detailedItem.libraryType)
         .syncProgress(sessionId, progress, timeListened)
+        .also { result ->
+          if (result is OperationResult.Success) {
+            localCacheRepository.markProgressSynced(detailedItem.id, written)
+          }
+        }
     }
 
     suspend fun fetchBookCover(bookId: String): OperationResult<File> {
@@ -536,18 +542,17 @@ class LissenMediaProvider
     }
 
     /**
-     * Keeps whichever playback position was updated most recently. Both are canonical: the
-     * cache only ever stores canonical positions and the channel item has been canonicalized
-     * before getting here. The server position wins for real cross-device updates, while a
-     * more recent local position (offline listening not yet synced) is preserved.
+     * Picks the position to resume from with [chooseProgress]: the server's, unless the local one
+     * is still pending (offline listening not yet synced) and more recent. Both are canonical:
+     * the cache only ever stores canonical positions and the channel item has been canonicalized
+     * before getting here.
      */
     private suspend fun mergeLocalItemProgress(detailedItem: DetailedItem): DetailedItem {
       val cachedProgress = localCacheRepository.fetchPlayingItemProgress(detailedItem.id)
       val channelProgress = detailedItem.progress
 
       val updatedProgress =
-        listOfNotNull(cachedProgress, channelProgress)
-          .maxByOrNull { it.lastUpdate }
+        chooseProgress(local = cachedProgress, server = channelProgress)
           ?: return detailedItem
 
       Timber.d(

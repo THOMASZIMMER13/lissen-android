@@ -138,7 +138,11 @@ interface CachedBookDao {
     upsertBookFiles(bookFiles)
     deleteBookChapters(book.id)
     upsertBookChapters(bookChapters)
-    mediaProgress?.let { upsertMediaProgress(it) }
+    // A position listened offline and not synced yet is newer than what the server just sent
+    // with the book: downloading the book must not overwrite it.
+    if (mediaProgress != null && fetchMediaProgress(book.id)?.pendingSync != true) {
+      upsertMediaProgress(mediaProgress)
+    }
   }
 
   @Transaction
@@ -272,6 +276,16 @@ interface CachedBookDao {
   @Transaction
   @Query("SELECT * FROM media_progress WHERE bookId IN (:bookIds)")
   suspend fun fetchMediaProgress(bookIds: List<String>): List<MediaProgressEntity>
+
+  /** Clears the pending flag of exactly the write the server acknowledged, never a newer one. */
+  @Query("UPDATE media_progress SET pendingSync = 0 WHERE bookId = :bookId AND lastUpdate = :lastUpdate")
+  suspend fun markProgressSynced(
+    bookId: String,
+    lastUpdate: Long,
+  )
+
+  @Query("SELECT * FROM media_progress WHERE pendingSync = 1")
+  suspend fun fetchPendingProgress(): List<MediaProgressEntity>
 
   @Delete
   suspend fun deleteBook(book: BookEntity)

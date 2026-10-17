@@ -21,7 +21,7 @@ import org.grakovne.lissen.content.cache.persistent.entity.MediaProgressEntity
     CachedLibraryEntity::class,
     CachedBookmarkEntity::class,
   ],
-  version = 22,
+  version = 23,
   exportSchema = true,
 )
 abstract class LocalCacheStorage : RoomDatabase() {

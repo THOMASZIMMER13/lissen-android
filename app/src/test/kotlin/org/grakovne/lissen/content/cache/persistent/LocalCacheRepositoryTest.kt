@@ -357,14 +357,15 @@ class LocalCacheRepositoryTest {
   @Nested
   inner class Delegation {
     @Test
-    fun `syncProgress delegates and reports success`() =
+    fun `syncProgress delegates and returns the write timestamp`() =
       runBlocking {
         val item = cachedItem(emptyList())
         val progress = PlaybackProgress(currentTotalTime = 5.0, currentChapterTime = 5.0)
+        coEvery { cachedBookRepository.syncProgress(item, progress) } returns 1234L
 
-        val result = repository.syncProgress(item, progress)
+        val written = repository.syncProgress(item, progress)
 
-        assertInstanceOfSuccess(result)
+        assertEquals(1234L, written)
         coVerify { cachedBookRepository.syncProgress(item, progress) }
       }
 

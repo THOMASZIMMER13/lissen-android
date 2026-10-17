@@ -13,6 +13,7 @@ import org.grakovne.lissen.domain.Bookmark
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.Library
 import org.grakovne.lissen.domain.LibraryEntry
+import org.grakovne.lissen.domain.MediaProgress
 import org.grakovne.lissen.domain.PagedItems
 import org.grakovne.lissen.domain.PlaybackProgress
 import org.grakovne.lissen.domain.RecentBook
@@ -39,15 +40,25 @@ class LocalCacheRepository
 
     /**
      * For the local cache we're avoiding to create intermediary entity like Session and using BookId
-     * as a Playback Session Key
+     * as a Playback Session Key. The position is stored as pending; the write's timestamp is
+     * returned so the server's acknowledgement clears exactly this write (see [markProgressSynced]).
      */
     suspend fun syncProgress(
       detailedItem: DetailedItem,
       progress: PlaybackProgress,
-    ): OperationResult<Unit> {
-      cachedBookRepository.syncProgress(detailedItem, progress)
-      return OperationResult.Success(Unit)
-    }
+    ): Long = cachedBookRepository.syncProgress(detailedItem, progress)
+
+    suspend fun markProgressSynced(
+      bookId: String,
+      lastUpdate: Long,
+    ) = cachedBookRepository.markProgressSynced(bookId, lastUpdate)
+
+    suspend fun fetchPendingProgress(): List<Pair<String, MediaProgress>> = cachedBookRepository.fetchPendingProgress()
+
+    suspend fun acceptServerProgress(
+      bookId: String,
+      progress: MediaProgress,
+    ) = cachedBookRepository.acceptServerProgress(bookId, progress)
 
     fun fetchBookCover(bookId: String): OperationResult<File> {
       val coverFile = cachedBookRepository.provideBookCover(bookId)

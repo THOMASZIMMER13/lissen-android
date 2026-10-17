@@ -21,6 +21,7 @@ import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.LibraryEntry
 import org.grakovne.lissen.domain.LibraryType
+import org.grakovne.lissen.domain.MediaProgress
 import org.grakovne.lissen.domain.PagedItems
 import org.grakovne.lissen.domain.PlaybackProgress
 import org.grakovne.lissen.domain.PlayingChapter
@@ -419,10 +420,14 @@ class CachedBookRepository
         .fetchMediaProgress(playingItemId)
         ?.let { mediaProgressEntityConverter.apply(it) }
 
+    /**
+     * Stores the position played locally, flagged as pending until the server acknowledges it,
+     * and returns the write's timestamp so that acknowledgement clears exactly this write.
+     */
     suspend fun syncProgress(
       playingItem: DetailedItem,
       progress: PlaybackProgress,
-    ) {
+    ): Long {
       val totalDuration = playingItem.chapters.sumOf { it.duration }
       val canonicalTime = ChapterOrdering.toCanonicalPosition(playingItem, progress.currentTotalTime)
 
@@ -435,10 +440,36 @@ class CachedBookRepository
           // listener's order is the canonical one
           isFinished = progress.currentTotalTime >= totalDuration - FINISHED_POSITION_EPSILON,
           lastUpdate = Instant.now().toEpochMilli(),
+          pendingSync = true,
         )
 
       bookDao.upsertMediaProgress(entity)
+      return entity.lastUpdate
     }
+
+    suspend fun markProgressSynced(
+      bookId: String,
+      lastUpdate: Long,
+    ) = bookDao.markProgressSynced(bookId, lastUpdate)
+
+    suspend fun fetchPendingProgress(): List<Pair<String, MediaProgress>> =
+      bookDao
+        .fetchPendingProgress()
+        .map { it.bookId to mediaProgressEntityConverter.apply(it) }
+
+    /** Replaces the local position by the server's, which then counts as synced. */
+    suspend fun acceptServerProgress(
+      bookId: String,
+      progress: MediaProgress,
+    ) = bookDao.upsertMediaProgress(
+      MediaProgressEntity(
+        bookId = bookId,
+        currentTime = progress.currentTime,
+        isFinished = progress.isFinished,
+        lastUpdate = progress.lastUpdate,
+        pendingSync = false,
+      ),
+    )
 
     private fun buildOrdering(): Pair<String, String> {
       val option =

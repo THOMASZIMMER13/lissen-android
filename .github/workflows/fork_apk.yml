@@ -51,6 +51,14 @@ jobs:
           name: lissen-access-debug-${{ env.short_sha }}
           path: app/build/outputs/apk/debug/*.apk
 
+      # Room writes the exported schema of a new database version during the build; it is
+      # published so the JSON can be committed (migration tests read it).
+      - name: Upload Room schemas
+        uses: actions/upload-artifact@v5
+        with:
+          name: room-schemas-${{ env.short_sha }}
+          path: app/schemas/
+
       # Signed release APK: only built when the signing secrets are configured in the repository
       # (Settings > Secrets and variables > Actions): RELEASE_KEYSTORE_BASE64 (the .jks file in
       # base64), RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD.

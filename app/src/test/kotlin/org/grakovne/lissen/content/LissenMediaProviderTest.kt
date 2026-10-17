@@ -240,9 +240,9 @@ class LissenMediaProviderTest {
         every { preferences.isForceCache() } returns false
         every { preferences.getEpisodeOrdering("book-1") } returns null
         coEvery { mediaChannel.fetchBook("book-1") } returns OperationResult.Success(item)
-        // 5s into c1 in canonical coordinates, newer than the channel's
+        // 5s into c1 in canonical coordinates, newer than the channel's and not synced yet
         coEvery { localCacheRepository.fetchPlayingItemProgress("book-1") } returns
-          MediaProgress(currentTime = 15.0, isFinished = false, lastUpdate = 2L)
+          MediaProgress(currentTime = 15.0, isFinished = false, lastUpdate = 2L, pendingSync = true)
 
         val result = provider.fetchBook("book-1") as OperationResult.Success
 
@@ -730,6 +730,33 @@ class LissenMediaProviderTest {
         assertInstanceOf(OperationResult.Error::class.java, result)
         assertEquals(OperationError.NetworkError, (result as OperationResult.Error).code)
         coVerify { localCacheRepository.syncProgress(item, progress) }
+      }
+
+    @Test
+    fun `an acknowledged sync clears the pending flag of that exact write`() =
+      runBlocking {
+        val item = detailedItem("book-1")
+        val progress = PlaybackProgress(currentChapterTime = 10.0, currentTotalTime = 100.0)
+        coEvery { localCacheRepository.syncProgress(item, progress) } returns 777L
+        coEvery { mediaChannel.syncProgress("session-1", progress, 42.0) } returns OperationResult.Success(Unit)
+
+        provider.syncProgress("session-1", item, progress, 42.0)
+
+        coVerify { localCacheRepository.markProgressSynced("book-1", 777L) }
+      }
+
+    @Test
+    fun `a failed sync leaves the local write pending`() =
+      runBlocking {
+        val item = detailedItem("book-1")
+        val progress = PlaybackProgress(currentChapterTime = 10.0, currentTotalTime = 100.0)
+        coEvery { localCacheRepository.syncProgress(item, progress) } returns 777L
+        coEvery { mediaChannel.syncProgress("session-1", progress, 42.0) } returns
+          OperationResult.Error(OperationError.NetworkError)
+
+        provider.syncProgress("session-1", item, progress, 42.0)
+
+        coVerify(exactly = 0) { localCacheRepository.markProgressSynced(any(), any()) }
       }
 
     @Test
