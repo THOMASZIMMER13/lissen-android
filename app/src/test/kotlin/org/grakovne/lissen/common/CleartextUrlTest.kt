@@ -54,7 +54,7 @@ class CleartextUrlTest {
   }
 
   @Test
-  fun `IPv6 loopback, unique-local and link-local stay local; a global address does not`() {
+  fun `IPv6 loopback, unique-local and link-local stay local, a global address does not`() {
     assertFalse(isCleartextRemoteUrl("http://[::1]:13378"))
     assertFalse(isCleartextRemoteUrl("http://[fd12:3456::1]"))
     assertFalse(isCleartextRemoteUrl("http://[fe80::1]"))
