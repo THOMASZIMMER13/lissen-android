@@ -16,6 +16,8 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import org.grakovne.lissen.channel.common.OperationError
+import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.content.cache.persistent.CacheState
 import org.grakovne.lissen.content.cache.persistent.CachingSessionRegistry
@@ -61,6 +63,9 @@ class CachingModelViewTest {
     Dispatchers.setMain(testDispatcher)
     every { contentCachingProgress.statusFlow } returns statusFlow
     every { libraryPreferences.forceCacheFlow } returns flowOf(false)
+    // A download in progress resolves its title through fetchBook; a relaxed mock would return
+    // an object of the wrong generic type, so answer explicitly (the item id is used as title).
+    coEvery { mediaProvider.fetchBook(any(), any()) } returns OperationResult.Error(OperationError.InternalError)
 
     viewModel =
       CachingModelView(
