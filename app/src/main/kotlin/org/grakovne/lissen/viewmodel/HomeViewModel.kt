@@ -14,6 +14,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import org.grakovne.lissen.R
+import org.grakovne.lissen.common.announcement.AnnouncementBus
+import org.grakovne.lissen.common.announcement.announceDownloadStart
+import org.grakovne.lissen.common.announcement.toggleFavoriteAndAnnounce
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.content.cache.persistent.ContentCachingService
 import org.grakovne.lissen.domain.AllItemsDownloadOption
@@ -37,6 +41,7 @@ class HomeViewModel
     private val mediaChannel: LissenMediaProvider,
     private val preferences: LibraryPreferences,
     private val favoritesPreferences: FavoritesPreferences,
+    private val announcements: AnnouncementBus,
   ) : ViewModel() {
     private val _continueListening = MutableStateFlow<List<RecentBook>>(emptyList())
     val continueListening: StateFlow<List<RecentBook>> = _continueListening.asStateFlow()
@@ -124,7 +129,7 @@ class HomeViewModel
         }
     }
 
-    fun toggleFavorite(id: String) = favoritesPreferences.toggleFavorite(id)
+    fun toggleFavorite(id: String) = toggleFavoriteAndAnnounce(id, favoritesPreferences, announcements)
 
     /** Downloads the whole book for offline listening via the foreground caching service. */
     fun download(id: String) {
@@ -133,12 +138,16 @@ class HomeViewModel
           .fetchBook(id)
           .fold(
             onSuccess = { startCaching(it) },
-            onFailure = { },
+            onFailure = { announcements.announce(R.string.announcement_download_start_failed) },
           )
       }
     }
 
     private fun startCaching(item: DetailedItem) {
+      announceDownloadStart(item, requestDownloadStart(item), announcements)
+    }
+
+    private fun requestDownloadStart(item: DetailedItem): Boolean {
       val task =
         ContentCachingTask(
           itemId = item.id,
@@ -153,7 +162,7 @@ class HomeViewModel
           putExtra(ContentCachingService.CACHING_TASK_EXTRA, task as Serializable)
         }
 
-      ContentCachingService.requestStart(context, intent)
+      return ContentCachingService.requestStart(context, intent)
     }
   }
 

@@ -263,7 +263,8 @@ class LissenMediaProvider
             .also {
               it.foldAsync(
                 onSuccess = { libraries -> localCacheRepository.updateLibraries(libraries) },
-                onFailure = {},
+                // the error itself is returned to the caller; only the cache refresh is skipped
+                onFailure = { error -> Timber.w("Libraries not cached: fetch failed with ${error.code}") },
               )
             }
         }

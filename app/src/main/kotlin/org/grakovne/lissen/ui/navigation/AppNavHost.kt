@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -34,6 +36,7 @@ import androidx.navigation.navArgument
 import coil3.ImageLoader
 import org.grakovne.lissen.R
 import org.grakovne.lissen.common.NetworkService
+import org.grakovne.lissen.common.announcement.AnnouncementBus
 import org.grakovne.lissen.persistence.preferences.PlaybackPreferences
 import org.grakovne.lissen.persistence.preferences.SessionPreferences
 import org.grakovne.lissen.ui.screens.home.HomeScreen
@@ -80,6 +83,7 @@ fun AppNavHost(
   playbackPreferences: PlaybackPreferences,
   sessionPreferences: SessionPreferences,
   networkService: NetworkService,
+  announcementBus: AnnouncementBus,
   navigationService: AppNavigationService,
   imageLoader: ImageLoader,
   appLaunchAction: AppLaunchAction,
@@ -121,8 +125,13 @@ fun AppNavHost(
 
   PlaybackInterruptionAnnouncer(playerViewModel)
 
+  // Outcome of asynchronous actions (downloads, favorites, failures), spoken from any screen.
+  val snackbarHostState = remember { SnackbarHostState() }
+  AnnouncementHost(bus = announcementBus, snackbarHostState = snackbarHostState)
+
   Scaffold(
     modifier = Modifier.fillMaxSize(),
+    snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
     bottomBar = {
       if (currentRoute in bottomBarRoutes) {
         // The mini player sits above the tabs on every tab: TalkBack reaches it after the

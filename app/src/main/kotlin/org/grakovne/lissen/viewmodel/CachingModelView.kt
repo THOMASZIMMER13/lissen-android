@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.grakovne.lissen.R
+import org.grakovne.lissen.common.announcement.AnnouncementBus
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.content.cache.persistent.CacheState
 import org.grakovne.lissen.content.cache.persistent.CachingSessionRegistry
@@ -53,6 +55,7 @@ class CachingModelView
     private val downloadPreferences: DownloadPreferences,
     private val cachedCoverProvider: CachedCoverProvider,
     private val seriesCoverProvider: SeriesCoverProvider,
+    private val announcements: AnnouncementBus,
   ) : ViewModel() {
     private val _totalCount = MutableStateFlow(0)
     val totalCount: StateFlow<Int> = _totalCount.asStateFlow()
@@ -182,9 +185,10 @@ class CachingModelView
     suspend fun dropCache(bookId: String) {
       Timber.d("User action: dropCache $bookId")
       contentCachingManager.dropCache(bookId)
+      announcements.announce(R.string.announcement_download_removed)
     }
 
-    /** Removes every downloaded book of the given series. */
+    /** Removes every downloaded book of the given series, with a single announcement. */
     suspend fun dropCacheForSeries(
       libraryId: String,
       seriesId: String,
@@ -193,12 +197,12 @@ class CachingModelView
       localCacheRepository
         .fetchSeriesItems(libraryId, seriesId)
         .foldAsync(
-          onSuccess = { books -> books.forEach { contentCachingManager.dropCache(it.id) } },
-          onFailure = { },
+          onSuccess = { books -> dropCachesAndAnnounce(books.map { it.id }) },
+          onFailure = { announcements.announce(R.string.announcement_downloads_remove_failed) },
         )
     }
 
-    /** Removes every downloaded book of the given author. */
+    /** Removes every downloaded book of the given author, with a single announcement. */
     suspend fun dropCacheForAuthor(
       libraryId: String,
       authorId: String,
@@ -207,9 +211,14 @@ class CachingModelView
       localCacheRepository
         .fetchAuthorItems(libraryId, authorId)
         .foldAsync(
-          onSuccess = { books -> books.forEach { contentCachingManager.dropCache(it.id) } },
-          onFailure = { },
+          onSuccess = { books -> dropCachesAndAnnounce(books.map { it.id }) },
+          onFailure = { announcements.announce(R.string.announcement_downloads_remove_failed) },
         )
+    }
+
+    private suspend fun dropCachesAndAnnounce(bookIds: List<String>) {
+      bookIds.forEach { contentCachingManager.dropCache(it) }
+      announcements.announce(R.string.announcement_downloads_removed)
     }
 
     fun stopCaching(item: DetailedItem) {

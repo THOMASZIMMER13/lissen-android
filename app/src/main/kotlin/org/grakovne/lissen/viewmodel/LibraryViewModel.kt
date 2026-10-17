@@ -32,6 +32,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import org.grakovne.lissen.R
+import org.grakovne.lissen.common.announcement.AnnouncementBus
+import org.grakovne.lissen.common.announcement.announceDownloadStart
+import org.grakovne.lissen.common.announcement.toggleFavoriteAndAnnounce
 import org.grakovne.lissen.common.sortedBySeriesPosition
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.content.cache.persistent.ContentCachingService
@@ -59,10 +63,11 @@ class LibraryViewModel
     private val mediaChannel: LissenMediaProvider,
     private val preferences: LibraryPreferences,
     private val favoritesPreferences: FavoritesPreferences,
+    private val announcements: AnnouncementBus,
   ) : ViewModel() {
     val favorites: Flow<Set<String>> = favoritesPreferences.favoritesFlow
 
-    fun toggleFavorite(id: String) = favoritesPreferences.toggleFavorite(id)
+    fun toggleFavorite(id: String) = toggleFavoriteAndAnnounce(id, favoritesPreferences, announcements)
 
     /** Downloads the whole book for offline listening via the foreground caching service. */
     fun download(id: String) {
@@ -71,12 +76,16 @@ class LibraryViewModel
           .fetchBook(id)
           .fold(
             onSuccess = { startCaching(it) },
-            onFailure = { },
+            onFailure = { announcements.announce(R.string.announcement_download_start_failed) },
           )
       }
     }
 
     private fun startCaching(item: DetailedItem) {
+      announceDownloadStart(item, requestDownloadStart(item), announcements)
+    }
+
+    private fun requestDownloadStart(item: DetailedItem): Boolean {
       val task =
         ContentCachingTask(
           itemId = item.id,
@@ -89,7 +98,7 @@ class LibraryViewModel
           action = ContentCachingService.CACHE_ITEM_ACTION
           putExtra(ContentCachingService.CACHING_TASK_EXTRA, task as Serializable)
         }
-      ContentCachingService.requestStart(context, intent)
+      return ContentCachingService.requestStart(context, intent)
     }
 
     internal var dispatcher: CoroutineDispatcher = Dispatchers.IO
@@ -196,7 +205,8 @@ class LibraryViewModel
 
         false -> {
           _expandedGroups.value = _expandedGroups.value + groupId
-          viewModelScope.launch { fetchGroupBooks(entry) }
+          // the listener opened this group: a failure is announced, not shown as an empty group
+          viewModelScope.launch { fetchGroupBooks(entry, announceFailure = true) }
         }
       }
     }
@@ -229,7 +239,15 @@ class LibraryViewModel
 
     private fun alreadyResolved(groupId: String): Boolean = groupBooks.containsKey(groupId) || groupId in groupLoading
 
-    private suspend fun fetchGroupBooks(entry: LibraryEntry) {
+    /**
+     * Loads a series/author group. [announceFailure] is set when the listener expanded the group
+     * themselves; background prefetching on scroll stays silent so being offline does not
+     * produce a burst of announcements.
+     */
+    private suspend fun fetchGroupBooks(
+      entry: LibraryEntry,
+      announceFailure: Boolean = false,
+    ) {
       val groupId = entry.groupId() ?: return
       if (alreadyResolved(groupId)) {
         return
@@ -254,7 +272,11 @@ class LibraryViewModel
             }
           groupBooks[groupId] = ordered
         },
-        onFailure = { },
+        onFailure = {
+          if (announceFailure) {
+            announcements.announce(R.string.announcement_group_load_failed)
+          }
+        },
       )
       groupLoading.remove(groupId)
     }

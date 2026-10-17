@@ -192,7 +192,9 @@ class PlaybackSynchronizationService
               libraryType = item.libraryType,
             ).fold(
               onSuccess = { playbackSession = it },
-              onFailure = {},
+              // startPlayback falls back to a local session on any failure, so this is not
+              // expected; logged rather than announced, as it would repeat at every sync
+              onFailure = { error -> Timber.w("Unable to open a playback session for ${item.id}: ${error.code}") },
             )
         }
 

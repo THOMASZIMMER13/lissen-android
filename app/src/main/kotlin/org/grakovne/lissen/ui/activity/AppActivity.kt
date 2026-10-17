@@ -18,6 +18,7 @@ import androidx.navigation.compose.rememberNavController
 import coil3.ImageLoader
 import dagger.hilt.android.AndroidEntryPoint
 import org.grakovne.lissen.common.NetworkService
+import org.grakovne.lissen.common.announcement.AnnouncementBus
 import org.grakovne.lissen.persistence.preferences.AppearancePreferences
 import org.grakovne.lissen.persistence.preferences.PlaybackPreferences
 import org.grakovne.lissen.persistence.preferences.SessionPreferences
@@ -46,6 +47,9 @@ class AppActivity : ComponentActivity() {
 
   @Inject
   lateinit var networkService: NetworkService
+
+  @Inject
+  lateinit var announcementBus: AnnouncementBus
 
   private lateinit var appNavigationService: AppNavigationService
 
@@ -81,6 +85,7 @@ class AppActivity : ComponentActivity() {
             sessionPreferences = sessionPreferences,
             imageLoader = imageLoader,
             networkService = networkService,
+            announcementBus = announcementBus,
             appLaunchAction = getLaunchAction(intent),
           )
         }

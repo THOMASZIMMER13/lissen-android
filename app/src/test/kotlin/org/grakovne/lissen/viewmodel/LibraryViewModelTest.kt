@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.channel.common.OperationResult
+import org.grakovne.lissen.common.announcement.AnnouncementBus
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.Library
@@ -36,13 +37,14 @@ class LibraryViewModelTest {
   private val context = mockk<Context>(relaxed = true)
   private val preferences = mockk<LibraryPreferences>(relaxed = true)
   private val favoritesPreferences = mockk<FavoritesPreferences>(relaxed = true)
+  private val announcements = mockk<AnnouncementBus>(relaxed = true)
   private val mediaChannel = mockk<LissenMediaProvider>(relaxed = true)
   private lateinit var viewModel: LibraryViewModel
 
   @BeforeEach
   fun setup() {
     Dispatchers.setMain(testDispatcher)
-    viewModel = LibraryViewModel(context, mediaChannel, preferences, favoritesPreferences)
+    viewModel = LibraryViewModel(context, mediaChannel, preferences, favoritesPreferences, announcements)
     viewModel.dispatcher = testDispatcher
   }
 

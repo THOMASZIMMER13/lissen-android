@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import org.grakovne.lissen.common.announcement.AnnouncementBus
+import org.grakovne.lissen.common.announcement.toggleFavoriteAndAnnounce
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.persistence.preferences.FavoritesPreferences
 import org.grakovne.lissen.persistence.preferences.LibraryPreferences
@@ -23,6 +25,7 @@ class SearchViewModel
     private val mediaChannel: LissenMediaProvider,
     private val preferences: LibraryPreferences,
     private val favoritesPreferences: FavoritesPreferences,
+    private val announcements: AnnouncementBus,
   ) : ViewModel() {
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
@@ -58,7 +61,7 @@ class SearchViewModel
         }
     }
 
-    fun toggleFavorite(id: String) = favoritesPreferences.toggleFavorite(id)
+    fun toggleFavorite(id: String) = toggleFavoriteAndAnnounce(id, favoritesPreferences, announcements)
 
     private companion object {
       const val SEARCH_DEBOUNCE_MILLIS = 300L
