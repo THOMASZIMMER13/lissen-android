@@ -1,12 +1,10 @@
 package org.grakovne.lissen.viewmodel
 
-import android.content.Context
 import androidx.lifecycle.viewModelScope
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -24,6 +22,7 @@ import org.grakovne.lissen.content.cache.persistent.CacheState
 import org.grakovne.lissen.content.cache.persistent.CachingSessionRegistry
 import org.grakovne.lissen.content.cache.persistent.ContentCachingManager
 import org.grakovne.lissen.content.cache.persistent.ContentCachingProgress
+import org.grakovne.lissen.content.cache.persistent.DownloadStarter
 import org.grakovne.lissen.content.cache.persistent.LocalCacheRepository
 import org.grakovne.lissen.content.cache.temporary.CachedCoverProvider
 import org.grakovne.lissen.content.cache.temporary.SeriesCoverProvider
@@ -44,7 +43,7 @@ import org.junit.jupiter.api.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class CachingModelViewTest {
   private val testDispatcher = UnconfinedTestDispatcher()
-  private val context = mockk<Context>(relaxed = true)
+  private val downloadStarter = mockk<DownloadStarter>(relaxed = true)
   private val mediaProvider = mockk<LissenMediaProvider>(relaxed = true)
   private val localCacheRepository = mockk<LocalCacheRepository>(relaxed = true)
   private val contentCachingProgress = mockk<ContentCachingProgress>(relaxed = true)
@@ -71,7 +70,6 @@ class CachingModelViewTest {
 
     viewModel =
       CachingModelView(
-        context,
         mediaProvider,
         localCacheRepository,
         contentCachingProgress,
@@ -82,6 +80,7 @@ class CachingModelViewTest {
         cachedCoverProvider,
         seriesCoverProvider,
         announcements,
+        downloadStarter,
       )
   }
 
@@ -206,8 +205,7 @@ class CachingModelViewTest {
 
         viewModel.stopCaching(item)
 
-        verify(exactly = 0) { context.startForegroundService(any()) }
-        verify(exactly = 0) { context.startService(any()) }
+        coVerify(exactly = 0) { downloadStarter.start(any(), any(), any()) }
       }
   }
 

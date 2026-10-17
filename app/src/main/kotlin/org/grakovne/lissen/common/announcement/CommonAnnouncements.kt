@@ -1,7 +1,6 @@
 package org.grakovne.lissen.common.announcement
 
 import org.grakovne.lissen.R
-import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.persistence.preferences.FavoritesPreferences
 
 /**
@@ -22,16 +21,4 @@ internal fun toggleFavoriteAndAnnounce(
       false -> R.string.announcement_favorite_added
     },
   )
-}
-
-/** Says whether the caching service accepted the download of [item]. */
-internal fun announceDownloadStart(
-  item: DetailedItem,
-  started: Boolean,
-  announcements: AnnouncementBus,
-) {
-  when (started) {
-    true -> announcements.announce(R.string.announcement_download_started, item.title)
-    false -> announcements.announce(R.string.announcement_download_start_failed)
-  }
 }

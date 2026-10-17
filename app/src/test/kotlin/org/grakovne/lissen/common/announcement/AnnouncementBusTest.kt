@@ -9,7 +9,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.grakovne.lissen.R
-import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.persistence.preferences.FavoritesPreferences
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -80,26 +79,6 @@ class AnnouncementBusTest {
       toggleFavoriteAndAnnounce("book-1", favorites, bus)
 
       verify { bus.announce(R.string.announcement_favorite_removed) }
-    }
-  }
-
-  @Nested
-  inner class DownloadStart {
-    private val bus = mockk<AnnouncementBus>(relaxed = true)
-    private val item = mockk<DetailedItem> { every { title } returns "Dune" }
-
-    @Test
-    fun `an accepted download names the book`() {
-      announceDownloadStart(item, started = true, announcements = bus)
-
-      verify { bus.announce(R.string.announcement_download_started, "Dune") }
-    }
-
-    @Test
-    fun `a refused download is announced as such`() {
-      announceDownloadStart(item, started = false, announcements = bus)
-
-      verify { bus.announce(R.string.announcement_download_start_failed) }
     }
   }
 }

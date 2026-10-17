@@ -1,6 +1,5 @@
 package org.grakovne.lissen.viewmodel
 
-import android.content.Context
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -14,6 +13,7 @@ import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.common.announcement.AnnouncementBus
 import org.grakovne.lissen.content.LissenMediaProvider
+import org.grakovne.lissen.content.cache.persistent.DownloadStarter
 import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.Library
 import org.grakovne.lissen.domain.LibraryEntry
@@ -34,7 +34,7 @@ import org.junit.jupiter.api.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class LibraryViewModelTest {
   private val testDispatcher = UnconfinedTestDispatcher()
-  private val context = mockk<Context>(relaxed = true)
+  private val downloadStarter = mockk<DownloadStarter>(relaxed = true)
   private val preferences = mockk<LibraryPreferences>(relaxed = true)
   private val favoritesPreferences = mockk<FavoritesPreferences>(relaxed = true)
   private val announcements = mockk<AnnouncementBus>(relaxed = true)
@@ -44,7 +44,7 @@ class LibraryViewModelTest {
   @BeforeEach
   fun setup() {
     Dispatchers.setMain(testDispatcher)
-    viewModel = LibraryViewModel(context, mediaChannel, preferences, favoritesPreferences, announcements)
+    viewModel = LibraryViewModel(mediaChannel, preferences, favoritesPreferences, announcements, downloadStarter)
     viewModel.dispatcher = testDispatcher
   }
 
