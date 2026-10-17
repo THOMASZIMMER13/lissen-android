@@ -323,6 +323,9 @@
     <string name="home_downloaded_badge">Downloaded</string>
     <string name="home_load_failed">Some of your Home could not be loaded. Check your connection.</string>
     <string name="home_retry">Retry</string>
+    <string name="a11y_playback_interrupted_retrying">Playback interrupted, retrying…</string>
+    <string name="a11y_playback_interrupted_failed">Playback interrupted. Press play to try again.</string>
+    <string name="a11y_playback_resumed">Playback resumed</string>
     <string name="player_screen_download_in_progress">Downloading, %1$d%%</string>
     <string name="a11y_timer_off">Disable timer</string>
     <string name="a11y_delete_local_url">Delete this local address</string>

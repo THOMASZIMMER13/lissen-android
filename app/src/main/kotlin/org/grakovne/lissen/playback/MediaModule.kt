@@ -78,6 +78,9 @@ object MediaModule {
       ExoPlayer
         .Builder(context)
         .setHandleAudioBecomingNoisy(true)
+        // Keeps the CPU and Wi-Fi awake only while playing, so streaming does not stall on a
+        // locked screen (typically at a chapter boundary). WAKE_LOCK is already declared.
+        .setWakeMode(C.WAKE_MODE_NETWORK)
         .setAudioAttributes(
           AudioAttributes
             .Builder()

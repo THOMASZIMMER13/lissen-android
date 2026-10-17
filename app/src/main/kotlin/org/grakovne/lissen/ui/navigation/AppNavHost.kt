@@ -106,6 +106,8 @@ fun AppNavHost(
   val navBackStackEntry by navController.currentBackStackEntryAsState()
   val currentRoute = navBackStackEntry?.destination?.route
 
+  PlaybackInterruptionAnnouncer()
+
   Scaffold(
     modifier = Modifier.fillMaxSize(),
     bottomBar = {

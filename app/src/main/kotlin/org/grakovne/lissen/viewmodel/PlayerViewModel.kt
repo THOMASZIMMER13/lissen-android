@@ -20,6 +20,7 @@ import org.grakovne.lissen.domain.TimerOption
 import org.grakovne.lissen.persistence.preferences.LibraryPreferences
 import org.grakovne.lissen.persistence.preferences.PlaybackPreferences
 import org.grakovne.lissen.playback.MediaRepository
+import org.grakovne.lissen.playback.PlaybackInterruption
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -52,6 +53,8 @@ class PlayerViewModel
     val isPlaybackReady: StateFlow<Boolean> = mediaRepository.isPlaybackReady
     val playbackSpeed: StateFlow<Float> = mediaRepository.playbackSpeed
     val preparingError: StateFlow<Boolean> = mediaRepository.mediaPreparingError
+
+    val playbackInterruption: StateFlow<PlaybackInterruption> = mediaRepository.playbackInterruption
 
     private val _searchRequested = MutableStateFlow(false)
     val searchRequested: StateFlow<Boolean> = _searchRequested.asStateFlow()

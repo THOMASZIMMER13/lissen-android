@@ -17,8 +17,10 @@ import com.google.common.util.concurrent.MoreExecutors
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -90,6 +92,12 @@ class MediaRepository
 
     private val _mediaPreparingError = MutableStateFlow(false)
     val mediaPreparingError: StateFlow<Boolean> = _mediaPreparingError.asStateFlow()
+
+    // errors on an already loaded book: retried in place, never dropping the book or its position
+    private val _playbackInterruption = MutableStateFlow(PlaybackInterruption.NONE)
+    val playbackInterruption: StateFlow<PlaybackInterruption> = _playbackInterruption.asStateFlow()
+    private var playbackRetryAttempt = 0
+    private var playbackRetryJob: Job? = null
 
     private val _playbackSpeed = MutableStateFlow(preferences.getPlaybackSpeed())
     val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
@@ -204,6 +212,15 @@ class MediaRepository
                 }
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
+                  if (playbackState == Player.STATE_READY) {
+                    val interrupted = _playbackInterruption.value in INTERRUPTED_STATES
+                    resetPlaybackRecovery()
+
+                    if (interrupted) {
+                      _playbackInterruption.value = PlaybackInterruption.RECOVERED
+                    }
+                  }
+
                   if (playbackState == Player.STATE_ENDED) {
                     mediaController.seekTo(0, 0)
                     mediaController.pause()
@@ -216,7 +233,14 @@ class MediaRepository
                   progressPoller.stop()
                   _isPlaying.value = false
                   _playAfterPrepare.value = false
-                  _mediaPreparingError.value = true
+
+                  when (_isPlaybackReady.value && _playingBook.value != null) {
+                    // a loaded book keeps its queue and position; transient failures are retried
+                    true -> handleInterruptedPlayback(error)
+
+                    // the item never got ready: a genuine failure to open it
+                    false -> _mediaPreparingError.value = true
+                  }
                 }
               },
             )
@@ -295,6 +319,7 @@ class MediaRepository
       Timber.d("Clearing playing book: $bookId")
 
       progressPoller.stop()
+      resetPlaybackRecovery()
 
       if (::mediaController.isInitialized) {
         mediaController.stop()
@@ -512,6 +537,47 @@ class MediaRepository
       _playAfterPrepare.value = false
       _isPlaybackReady.value = false
       queueRebuildInFlight = false
+      resetPlaybackRecovery()
+    }
+
+    /**
+     * A loaded book hit a playback error (typically the network dropping while streaming): the
+     * queue and the position are kept, and a transient failure is retried a few times with a
+     * growing delay. Anything else, or exhausted retries, leaves the book loaded so the
+     * listener can resume with play.
+     */
+    private fun handleInterruptedPlayback(error: PlaybackException) {
+      val delayMs =
+        playbackRetryDelayMs(playbackRetryAttempt)
+          ?.takeIf { isRetryablePlaybackError(error.errorCode) }
+
+      if (delayMs == null) {
+        Timber.w("Playback interrupted, not retrying: attempt=$playbackRetryAttempt, code=${error.errorCodeName}")
+        _playbackInterruption.value = PlaybackInterruption.FAILED
+        return
+      }
+
+      playbackRetryAttempt++
+      Timber.d("Playback interrupted, retry $playbackRetryAttempt in ${delayMs}ms")
+      _playbackInterruption.value = PlaybackInterruption.RETRYING
+
+      playbackRetryJob?.cancel()
+      playbackRetryJob =
+        scope.launch {
+          delay(delayMs)
+          // playWhenReady survives the error: preparing again resumes at the same position,
+          // and only plays if the listener has not paused in the meantime
+          if (::mediaController.isInitialized && _playingBook.value != null) {
+            mediaController.prepare()
+          }
+        }
+    }
+
+    private fun resetPlaybackRecovery() {
+      playbackRetryJob?.cancel()
+      playbackRetryJob = null
+      playbackRetryAttempt = 0
+      _playbackInterruption.value = PlaybackInterruption.NONE
     }
 
     fun registerPlayingBook(book: DetailedItem) {
@@ -842,6 +908,8 @@ class MediaRepository
       // two translations of the same stored second differ by an ulp at most
       private const val BOOKMARK_MATCH_EPSILON = 1e-3
       private const val PROGRESS_UPDATE_INTERVAL_MS = 500L
+
+      private val INTERRUPTED_STATES = setOf(PlaybackInterruption.RETRYING, PlaybackInterruption.FAILED)
 
       private fun getSeekTime(seconds: Int?): Long = seconds?.toLong() ?: 30L
     }

@@ -198,9 +198,11 @@ fun LibraryScreen(
   }
 
   LaunchedEffect(preparingError) {
-    // in force-cache mode a preparation failure just means the book is not downloaded yet;
-    // keeping it selected allows playback to recover when the policy is toggled back
-    if (preparingError && cachingModelView.localCacheUsing().not()) {
+    // Only an item that never got ready is dropped: a loaded book keeps its queue and position
+    // after an error (MediaRepository retries it and the interruption is announced).
+    // In force-cache mode a preparation failure just means the book is not downloaded yet;
+    // keeping it selected allows playback to recover when the policy is toggled back.
+    if (preparingError && playerViewModel.isPlaybackReady.value.not() && cachingModelView.localCacheUsing().not()) {
       playerViewModel.clearPlayingBook()
     }
   }
