@@ -82,20 +82,25 @@ class ContentCachingService : LifecycleService() {
     }
   }
 
-  @Suppress("DEPRECATION")
   private fun acquireLocks() {
-    if (wakeLock?.isHeld != true) {
-      wakeLock =
-        (getSystemService(Context.POWER_SERVICE) as PowerManager)
+    // Taken again for every new task: the lock is not reference counted, so this only restarts
+    // the 2-hour safety net, and a long queue no longer loses the CPU after 2 hours.
+    val lock =
+      wakeLock
+        ?: (getSystemService(Context.POWER_SERVICE) as PowerManager)
           .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "lissen:caching")
           .apply { setReferenceCounted(false) }
-      wakeLock?.acquire(WAKE_LOCK_TIMEOUT_MS)
-    }
+          .also { wakeLock = it }
+    lock.acquire(WAKE_LOCK_TIMEOUT_MS)
 
+    // Up to Android 13 a high-performance lock keeps Wi-Fi awake with the screen off. From
+    // Android 14 that mode does nothing: the low-latency lock is the only one left, and it only
+    // applies while the app is in the foreground with the screen on. With the screen off,
+    // downloads then rely on the dataSync foreground service and the wake lock above.
     if (wifiLock?.isHeld != true) {
       wifiLock =
         (applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager)
-          .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "lissen:caching")
+          .createWifiLock(wifiLockMode(Build.VERSION.SDK_INT), "lissen:caching")
           .apply { setReferenceCounted(false) }
       wifiLock?.acquire()
     }
@@ -275,6 +280,14 @@ class ContentCachingService : LifecycleService() {
       Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && ex is ForegroundServiceStartNotAllowedException
   }
 }
+
+/** The Wi-Fi lock mode that still has an effect on [sdkInt] (see acquireLocks). */
+@Suppress("DEPRECATION")
+internal fun wifiLockMode(sdkInt: Int): Int =
+  when (sdkInt >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+    true -> WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+    false -> WifiManager.WIFI_MODE_FULL_HIGH_PERF
+  }
 
 @Suppress("DEPRECATION")
 private inline fun <reified T : Serializable> Intent.getSerializableExtraCompat(key: String): T? =
