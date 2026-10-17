@@ -24,8 +24,13 @@ jobs:
           distribution: 'zulu'
           java-version: '25'
 
+      # Accepts the SDK licences so AGP can download compileSdk 37 / build-tools 37.0.0 itself.
+      # The action's default package list includes the obsolete "tools" package, which no longer
+      # exists in the SDK repository and makes sdkmanager fail, so only platform-tools is listed.
       - name: Set Up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v5
