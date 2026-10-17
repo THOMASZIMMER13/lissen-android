@@ -70,6 +70,7 @@ import kotlinx.coroutines.flow.debounce
 import org.grakovne.lissen.R
 import org.grakovne.lissen.channel.common.AuthMethod
 import org.grakovne.lissen.channel.common.makeText
+import org.grakovne.lissen.common.isCleartextRemoteUrl
 import org.grakovne.lissen.ui.adaptive.isWideLayout
 import org.grakovne.lissen.ui.extensions.withMinimumTime
 import org.grakovne.lissen.ui.navigation.AppNavigationService
@@ -198,6 +199,21 @@ fun LoginScreen(
               onValueChange = { viewModel.setHost(it.trim()) },
               keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
               label = { Text(stringResource(R.string.hint_server_url_input)) },
+              // A warning, not a block: http:// to a server on the internet sends the password
+              // and the listening unencrypted. Shown under the field, read with it by TalkBack
+              // and announced politely when it appears.
+              supportingText =
+                if (isCleartextRemoteUrl(host)) {
+                  {
+                    Text(
+                      text = stringResource(R.string.login_cleartext_warning),
+                      color = colorScheme.error,
+                      modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                  }
+                } else {
+                  null
+                },
               shape = RoundedCornerShape(16.dp),
               singleLine = true,
               modifier =

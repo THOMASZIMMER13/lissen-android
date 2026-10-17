@@ -262,6 +262,7 @@
     <string name="a11y_chapter_finished">Terminé</string>
     <string name="a11y_play_chapter">Lire</string>
     <string name="login_in_progress">Connexion en cours…</string>
+    <string name="login_cleartext_warning">Connexion non chiffrée : votre mot de passe circulera en clair sur Internet. Utilisez https:// si votre serveur le permet.</string>
     <string name="announcement_session_expired">Session expirée. Reconnectez-vous pour synchroniser votre progression.</string>
     <string name="announcement_downloads_cancelled">Téléchargements annulés</string>
     <string name="announcement_book_finished">Livre terminé</string>
