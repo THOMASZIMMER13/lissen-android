@@ -16,6 +16,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.content.cache.persistent.CacheState
 import org.grakovne.lissen.content.cache.persistent.CachingSessionRegistry
 import org.grakovne.lissen.content.cache.persistent.ContentCachingManager
@@ -41,6 +42,7 @@ import org.junit.jupiter.api.Test
 class CachingModelViewTest {
   private val testDispatcher = UnconfinedTestDispatcher()
   private val context = mockk<Context>(relaxed = true)
+  private val mediaProvider = mockk<LissenMediaProvider>(relaxed = true)
   private val localCacheRepository = mockk<LocalCacheRepository>(relaxed = true)
   private val contentCachingProgress = mockk<ContentCachingProgress>(relaxed = true)
   private val contentCachingManager = mockk<ContentCachingManager>(relaxed = true)
@@ -63,6 +65,7 @@ class CachingModelViewTest {
     viewModel =
       CachingModelView(
         context,
+        mediaProvider,
         localCacheRepository,
         contentCachingProgress,
         contentCachingManager,

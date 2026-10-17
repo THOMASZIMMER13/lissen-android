@@ -1,5 +1,6 @@
 package org.grakovne.lissen.viewmodel
 
+import android.content.Context
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -17,6 +18,7 @@ import org.grakovne.lissen.domain.Library
 import org.grakovne.lissen.domain.LibraryEntry
 import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.domain.RecentBook
+import org.grakovne.lissen.persistence.preferences.FavoritesPreferences
 import org.grakovne.lissen.persistence.preferences.LibraryPreferences
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -31,14 +33,16 @@ import org.junit.jupiter.api.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class LibraryViewModelTest {
   private val testDispatcher = UnconfinedTestDispatcher()
+  private val context = mockk<Context>(relaxed = true)
   private val preferences = mockk<LibraryPreferences>(relaxed = true)
+  private val favoritesPreferences = mockk<FavoritesPreferences>(relaxed = true)
   private val mediaChannel = mockk<LissenMediaProvider>(relaxed = true)
   private lateinit var viewModel: LibraryViewModel
 
   @BeforeEach
   fun setup() {
     Dispatchers.setMain(testDispatcher)
-    viewModel = LibraryViewModel(mediaChannel, preferences)
+    viewModel = LibraryViewModel(context, mediaChannel, preferences, favoritesPreferences)
     viewModel.dispatcher = testDispatcher
   }
 

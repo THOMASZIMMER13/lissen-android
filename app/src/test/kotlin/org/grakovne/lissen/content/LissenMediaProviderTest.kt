@@ -16,6 +16,7 @@ import org.grakovne.lissen.common.EpisodeOrderingConfiguration
 import org.grakovne.lissen.common.EpisodeOrderingOption
 import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.common.LibraryOrderingDirection
+import org.grakovne.lissen.common.NetworkService
 import org.grakovne.lissen.content.cache.persistent.LocalCacheRepository
 import org.grakovne.lissen.content.cache.temporary.CachedBookmarkProvider
 import org.grakovne.lissen.content.cache.temporary.CachedCoverProvider
@@ -50,6 +51,7 @@ class LissenMediaProviderTest {
   private val cachedBookmarkProvider = mockk<CachedBookmarkProvider>(relaxed = true)
   private val conditionalCache = mockk<ConditionalCache>(relaxed = true)
   private val mediaChannel = mockk<MediaChannel>(relaxed = true)
+  private val networkService = mockk<NetworkService>(relaxed = true)
 
   private lateinit var provider: LissenMediaProvider
 
@@ -57,6 +59,8 @@ class LissenMediaProviderTest {
   fun setup() {
     every { channelProvider.provideMediaChannel() } returns mediaChannel
     every { channelProvider.provideMediaChannel(any()) } returns mediaChannel
+    // Online by default, so fetchBook reaches the server unless force-cache is enabled.
+    every { networkService.isNetworkAvailable() } returns true
     provider =
       LissenMediaProvider(
         preferences,
@@ -65,6 +69,7 @@ class LissenMediaProviderTest {
         cachedCoverProvider,
         cachedBookmarkProvider,
         conditionalCache,
+        networkService,
       )
   }
 
