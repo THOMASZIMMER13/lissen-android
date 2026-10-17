@@ -81,7 +81,9 @@ android {
   }
   
   defaultConfig {
-    applicationId = "org.grakovne.lissen"
+    // Distinct from the upstream "org.grakovne.lissen" so this accessible fork installs alongside
+    // the official app without a signature conflict. The code namespace stays unchanged.
+    applicationId = "org.grakovne.lissen.access"
     minSdk = 28
     targetSdk = 37
     versionCode = 11205
