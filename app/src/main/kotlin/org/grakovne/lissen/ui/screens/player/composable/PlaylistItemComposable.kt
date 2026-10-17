@@ -23,8 +23,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -69,6 +70,15 @@ fun PlaylistItemComposable(
       }
     }
 
+  // The playing / finished state is spoken once, as the row's state, instead of through the
+  // icons (which used to both say "Playing chapters", even for a finished episode).
+  val stateText =
+    when {
+      isSelected -> stringResource(R.string.a11y_chapter_playing)
+      track.podcastEpisodeState == BookChapterState.FINISHED -> stringResource(R.string.a11y_chapter_finished)
+      else -> null
+    }
+
   Row(
     verticalAlignment = Alignment.CenterVertically,
     modifier =
@@ -78,15 +88,22 @@ fun PlaylistItemComposable(
         .padding(vertical = 2.dp)
         .clickable(
           onClick = onClick,
+          onClickLabel = stringResource(R.string.a11y_play_chapter),
+          role = Role.Button,
           indication = null,
           interactionSource = remember { MutableInteractionSource() },
-        ).semantics(mergeDescendants = true) { selected = isSelected },
+        ).semantics(mergeDescendants = true) {
+          if (stateText != null) {
+            stateDescription = stateText
+          }
+        },
   ) {
     when {
       isSelected -> {
         Icon(
           imageVector = Icons.Outlined.Audiotrack,
-          contentDescription = stringResource(R.string.player_screen_library_playing_title),
+          // Decorative: "playing" is the row's stateDescription.
+          contentDescription = null,
           modifier = Modifier.size(16.dp),
         )
       }
@@ -94,7 +111,8 @@ fun PlaylistItemComposable(
       track.podcastEpisodeState == BookChapterState.FINISHED -> {
         Icon(
           imageVector = Icons.Outlined.Check,
-          contentDescription = stringResource(R.string.player_screen_library_playing_title),
+          // Decorative: "finished" is the row's stateDescription.
+          contentDescription = null,
           modifier = Modifier.size(16.dp),
         )
       }

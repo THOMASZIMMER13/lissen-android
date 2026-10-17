@@ -35,9 +35,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import org.grakovne.lissen.R
@@ -84,15 +86,39 @@ fun TrackControlComposable(
         .padding(horizontal = 12.dp),
   ) {
     val positionLabel = stringResource(R.string.a11y_playback_position)
+    // Spoken to the minute: the position ticks every 500 ms, and a state that changed that often
+    // would be re-announced continuously while TalkBack focus rests on the slider.
     val spokenPosition =
       stringResource(
         R.string.a11y_position_of,
-        spokenDuration(sliderPosition.toInt()),
+        spokenDuration(wholeMinutes(sliderPosition)),
         spokenDuration(currentTrackDuration.toInt()),
       )
+    val sliderDuration = safeSliderDuration(currentTrackDuration)
 
-    Column(
-      modifier = Modifier.fillMaxWidth(),
+    // The Box replaces the slider's own semantics: TalkBack's adjust gesture (swipe up / down)
+    // moves by the app's seek step instead of the default 5% of the chapter, and the spoken state
+    // is the rounded position. Dragging with a finger is unaffected.
+    Box(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .clearAndSetSemantics {
+            contentDescription = positionLabel
+            stateDescription = spokenPosition
+            progressBarRangeInfo =
+              ProgressBarRangeInfo(
+                current = sliderPosition.toFloat().coerceIn(0f, sliderDuration),
+                range = 0f..sliderDuration,
+                steps = seekSteps(currentTrackDuration, seekTime.forward),
+              )
+            setProgress { target ->
+              val position = target.coerceIn(0f, sliderDuration).toDouble()
+              sliderPosition = position
+              viewModel.seekTo(position)
+              true
+            }
+          },
     ) {
       Slider(
         value = sliderPosition.toFloat(),
@@ -104,19 +130,13 @@ fun TrackControlComposable(
           isDragging = false
           viewModel.seekTo(sliderPosition)
         },
-        valueRange = 0f..safeSliderDuration(currentTrackDuration),
+        valueRange = 0f..sliderDuration,
         colors =
           SliderDefaults.colors(
             thumbColor = colorScheme.primary,
             activeTrackColor = colorScheme.primary,
           ),
-        modifier =
-          Modifier
-            .fillMaxWidth()
-            .semantics {
-              contentDescription = positionLabel
-              stateDescription = spokenPosition
-            },
+        modifier = Modifier.fillMaxWidth(),
       )
     }
 
@@ -240,6 +260,27 @@ fun TrackControlComposable(
  * always start at zero and end at a non-negative value.
  */
 internal fun safeSliderDuration(duration: Double): Float = if (duration.isFinite() && duration > 0) duration.toFloat() else 0f
+
+/**
+ * Steps of the position slider for TalkBack's adjust gesture, so one swipe moves by [stepSeconds]
+ * (the app's seek setting) rather than the default 5% of the chapter. Compose moves by
+ * range / (steps + 1); a chapter shorter than two steps keeps the continuous default.
+ */
+internal fun seekSteps(
+  durationSeconds: Double,
+  stepSeconds: Int,
+): Int {
+  if (!durationSeconds.isFinite() || durationSeconds <= 0 || stepSeconds <= 0) return 0
+
+  return ((durationSeconds / stepSeconds).toInt() - 1).coerceAtLeast(0)
+}
+
+/** The position rounded down to the minute, in seconds, for the spoken slider state. */
+internal fun wholeMinutes(positionSeconds: Double): Int {
+  if (!positionSeconds.isFinite() || positionSeconds <= 0) return 0
+
+  return (positionSeconds.toInt() / 60) * 60
+}
 
 internal fun safeSliderPosition(
   position: Double,
