@@ -21,7 +21,12 @@ class SettingsBackupManager
     private val connection: ConnectionPreferences,
     private val diagnostics: DiagnosticsPreferences,
   ) {
-    fun exportSettings(): SettingsBackup {
+    /**
+     * The backup is a plain JSON file: custom headers, which may hold credentials, are only in it
+     * when the user asks for them ([includeCustomHeaders]). Left out, an import keeps the ones
+     * already on the device.
+     */
+    fun exportSettings(includeCustomHeaders: Boolean = false): SettingsBackup {
       val timerDto = playback.getDefaultTimerOption()?.toDto()
 
       return SettingsBackup(
@@ -49,7 +54,7 @@ class SettingsBackupManager
         forceCacheEnabled = library.isForceCache(),
         bypassSsl = connection.getSslBypass(),
         userAgent = connection.getUserAgent(),
-        customHeaders = connection.getCustomHeaders(),
+        customHeaders = connection.getCustomHeaders().takeIf { includeCustomHeaders },
         localUrls = connection.getLocalUrls(),
       )
     }

@@ -5,16 +5,21 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,9 +37,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import org.grakovne.lissen.R
 import org.grakovne.lissen.common.restartApplication
@@ -50,6 +57,9 @@ fun ConfigBackupSettingsScreen(onBack: () -> Unit) {
   val context = LocalContext.current
 
   var importSucceeded by remember { mutableStateOf(false) }
+
+  // unchecked each time the screen opens: credentials are only exported on purpose
+  var includeCustomHeaders by remember { mutableStateOf(false) }
 
   val importFailedToast = stringResource(R.string.import_config_failed_toast)
   val exportFailedToast = stringResource(R.string.export_config_failed_toast)
@@ -74,7 +84,7 @@ fun ConfigBackupSettingsScreen(onBack: () -> Unit) {
 
   val onExport = {
     viewModel
-      .provideConfigArchive()
+      .provideConfigArchive(includeCustomHeaders)
       ?.let { context.shareFile(it, "application/json", exportChooserTitle, "$appName settings") }
       ?: Toast.makeText(context, exportFailedToast, Toast.LENGTH_SHORT).show()
   }
@@ -94,6 +104,8 @@ fun ConfigBackupSettingsScreen(onBack: () -> Unit) {
       ConfigBackupContent(
         modifier = Modifier.padding(innerPadding),
         importSucceeded = importSucceeded,
+        includeCustomHeaders = includeCustomHeaders,
+        onIncludeCustomHeadersChange = { includeCustomHeaders = it },
         onImport = { importLauncher.launch(arrayOf("application/json")) },
         onExport = { onExport() },
         onRestart = { context.restartApplication() },
@@ -105,6 +117,8 @@ fun ConfigBackupSettingsScreen(onBack: () -> Unit) {
 @Composable
 private fun ConfigBackupContent(
   importSucceeded: Boolean,
+  includeCustomHeaders: Boolean,
+  onIncludeCustomHeadersChange: (Boolean) -> Unit,
   onImport: () -> Unit,
   onExport: () -> Unit,
   onRestart: () -> Unit,
@@ -134,6 +148,28 @@ private fun ConfigBackupContent(
         description = stringResource(R.string.export_config_description),
         onclick = onExport,
       )
+
+      // One toggleable row (the whole line, announced as a checkbox with its state), placed
+      // under the export it applies to.
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .toggleable(
+              value = includeCustomHeaders,
+              role = Role.Checkbox,
+              onValueChange = onIncludeCustomHeadersChange,
+            ).padding(horizontal = 24.dp, vertical = 12.dp),
+      ) {
+        Checkbox(checked = includeCustomHeaders, onCheckedChange = null)
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+          text = stringResource(R.string.export_config_include_custom_headers),
+          style = typography.bodyMedium,
+          color = colorScheme.onSurface,
+        )
+      }
     }
 
     if (importSucceeded) {

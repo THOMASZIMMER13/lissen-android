@@ -195,9 +195,9 @@ class SettingsViewModel
 
     fun provideLogArchive(): File? = logProvider.archiveLogFile()
 
-    fun provideConfigArchive(): File? {
-      Timber.d("User action: provideConfigArchive")
-      return configProvider.exportConfigFile()
+    fun provideConfigArchive(includeCustomHeaders: Boolean = false): File? {
+      Timber.d("User action: provideConfigArchive, includeCustomHeaders=$includeCustomHeaders")
+      return configProvider.exportConfigFile(includeCustomHeaders)
     }
 
     fun importSettingsJson(json: String): Boolean {

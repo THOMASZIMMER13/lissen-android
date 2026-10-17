@@ -19,10 +19,10 @@ class LissenConfigProvider
   ) {
     private val adapter = moshi.adapter(SettingsBackup::class.java)
 
-    fun exportConfigFile(): File? =
+    fun exportConfigFile(includeCustomHeaders: Boolean = false): File? =
       runCatching {
         File(context.cacheDir, FILE_CONFIG_NAME)
-          .apply { writeText(adapter.toJson(backupManager.exportSettings())) }
+          .apply { writeText(adapter.toJson(backupManager.exportSettings(includeCustomHeaders))) }
       }.getOrNull()
 
     fun importConfig(json: String): Boolean {

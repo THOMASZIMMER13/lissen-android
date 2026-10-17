@@ -348,6 +348,7 @@
     <string name="announcement_downloads_cancelled">Downloads cancelled</string>
     <string name="announcement_book_finished">Book finished</string>
     <string name="announcement_episode_finished">Episode finished</string>
+    <string name="export_config_include_custom_headers">Include custom headers (they may contain secrets, and the file is not encrypted)</string>
     <string name="announcement_ssl_bypass_not_imported">The Ignore SSL errors option was not imported. Turn it on in Connection settings if your server needs it.</string>
     <string name="notification_action_cancel">Cancel</string>
     <string name="notification_download_completed">Download complete: %1$s</string>
