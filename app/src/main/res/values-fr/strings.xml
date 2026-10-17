@@ -256,6 +256,12 @@
     <string name="announcement_favorite_added">Ajouté aux favoris</string>
     <string name="announcement_favorite_removed">Retiré des favoris</string>
     <string name="announcement_group_load_failed">Impossible de charger les livres. Vérifiez votre connexion.</string>
+    <string name="search_no_results">Aucun résultat pour « %1$s »</string>
+    <string name="search_failed">La recherche a échoué. Vérifiez votre connexion.</string>
+    <plurals name="search_results_count">
+        <item quantity="one">%d résultat</item>
+        <item quantity="other">%d résultats</item>
+    </plurals>
     <string name="player_screen_download_in_progress">Téléchargement : %1$d %%</string>
     <string name="a11y_timer_off">Désactiver le minuteur</string>
     <string name="a11y_delete_local_url">Supprimer cette adresse locale</string>

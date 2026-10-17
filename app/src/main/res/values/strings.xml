@@ -338,6 +338,12 @@
     <string name="announcement_favorite_added">Added to favorites</string>
     <string name="announcement_favorite_removed">Removed from favorites</string>
     <string name="announcement_group_load_failed">Unable to load the books. Check your connection.</string>
+    <string name="search_no_results">No results for “%1$s”</string>
+    <string name="search_failed">Search failed. Check your connection.</string>
+    <plurals name="search_results_count">
+        <item quantity="one">%d result</item>
+        <item quantity="other">%d results</item>
+    </plurals>
     <string name="player_screen_download_in_progress">Downloading, %1$d%%</string>
     <string name="a11y_timer_off">Disable timer</string>
     <string name="a11y_delete_local_url">Delete this local address</string>
