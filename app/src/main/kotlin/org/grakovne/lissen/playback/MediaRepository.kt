@@ -26,7 +26,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.grakovne.lissen.R
 import org.grakovne.lissen.common.EpisodeOrderingConfiguration
+import org.grakovne.lissen.common.announcement.AnnouncementBus
 import org.grakovne.lissen.common.buildBookmarkTitle
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.content.ordering.ChapterOrdering
@@ -60,6 +62,7 @@ class MediaRepository
     private val mediaChannel: LissenMediaProvider,
     private val eventBus: PlaybackEventBus,
     private val defaultTimerActivator: DefaultTimerActivator,
+    private val announcements: AnnouncementBus,
   ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private lateinit var mediaController: MediaController
@@ -225,8 +228,11 @@ class MediaRepository
                   }
 
                   if (playbackState == Player.STATE_ENDED) {
-                    mediaController.seekTo(0, 0)
+                    // The position stays at the end (synced as such: the book is finished) and
+                    // the listener is told, instead of a silent jump back to the first chapter.
+                    // Pressing play again restarts from the beginning (see play()).
                     mediaController.pause()
+                    announcements.announce(itemFinishedAnnouncement(_playingBook.value?.libraryType))
                   }
                 }
 
@@ -663,6 +669,11 @@ class MediaRepository
           return@withMain
         }
 
+        // a finished item stays at its end: playing it again starts over
+        if (mediaController.playbackState == Player.STATE_ENDED) {
+          mediaController.seekTo(0, 0)
+        }
+
         mediaController.prepare()
         mediaController.setPlaybackSpeed(preferences.getPlaybackSpeed())
         mediaController.play()
@@ -916,6 +927,13 @@ class MediaRepository
 
       private fun getSeekTime(seconds: Int?): Long = seconds?.toLong() ?: 30L
     }
+  }
+
+/** What to say when the last item of the queue has played to its end. */
+internal fun itemFinishedAnnouncement(libraryType: LibraryType?): Int =
+  when (libraryType) {
+    LibraryType.PODCAST -> R.string.announcement_episode_finished
+    else -> R.string.announcement_book_finished
   }
 
 enum class ScrollingDirection {
