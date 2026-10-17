@@ -19,7 +19,14 @@ class ApiClient(
   interceptors: List<Interceptor> = emptyList(),
 ) {
   val httpClient =
-    createOkHttpClient(requestHeaders, session = session, connection = connection, context = context, interceptors = interceptors)
+    createOkHttpClient(
+      requestHeaders,
+      session = session,
+      connection = connection,
+      context = context,
+      interceptors = interceptors,
+      targetHost = host,
+    )
 
   val retrofit: Retrofit? =
     runCatching {

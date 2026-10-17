@@ -118,6 +118,7 @@ class AudiobookshelfAuthService
               session = session,
               connection = connection,
               context = context,
+              targetHost = host,
             )
           val request =
             Request
@@ -181,8 +182,13 @@ class AudiobookshelfAuthService
           .get()
           .build()
 
-      createOkHttpClient(requestHeaders = connection.getCustomHeaders(), session = session, connection = connection, context = context)
-        .newBuilder()
+      createOkHttpClient(
+        requestHeaders = connection.getCustomHeaders(),
+        session = session,
+        connection = connection,
+        context = context,
+        targetHost = host,
+      ).newBuilder()
         .followRedirects(false)
         .build()
         .newCall(request)
@@ -267,7 +273,13 @@ class AudiobookshelfAuthService
           .build()
 
       val client =
-        createOkHttpClient(requestHeaders = connection.getCustomHeaders(), session = session, connection = connection, context = context)
+        createOkHttpClient(
+          requestHeaders = connection.getCustomHeaders(),
+          session = session,
+          connection = connection,
+          context = context,
+          targetHost = host,
+        )
 
       val request =
         Request

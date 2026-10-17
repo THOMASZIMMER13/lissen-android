@@ -266,6 +266,7 @@
     <string name="announcement_downloads_cancelled">Téléchargements annulés</string>
     <string name="announcement_book_finished">Livre terminé</string>
     <string name="announcement_episode_finished">Épisode terminé</string>
+    <string name="announcement_ssl_bypass_not_imported">L\'option Ignorer les erreurs SSL n\'a pas été importée. Activez-la dans les réglages de connexion si votre serveur l\'exige.</string>
     <string name="notification_action_cancel">Annuler</string>
     <string name="notification_download_completed">Téléchargement terminé : %1$s</string>
     <plurals name="notification_downloads_completed">

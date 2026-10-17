@@ -11,13 +11,16 @@ import java.security.Principal
 import java.security.PrivateKey
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
+import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.KeyManager
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLEngine
+import javax.net.ssl.SSLSocket
 import javax.net.ssl.TrustManager
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.TrustManagerFactory.getInstance
 import javax.net.ssl.X509ExtendedKeyManager
+import javax.net.ssl.X509ExtendedTrustManager
 import javax.net.ssl.X509TrustManager
 
 private val systemTrustManager: X509TrustManager by lazy {
@@ -58,38 +61,91 @@ fun OkHttpClient.Builder.withTrustedCertificates(
     this
   }
 
-@SuppressLint("TrustAllX509TrustManager", "CustomX509TrustManager")
+/**
+ * The "ignore SSL errors" option, limited to the user's own servers: certificate and hostname
+ * checks are skipped only for [trustedHosts] (the configured server, its local addresses, the
+ * host being signed in to). Any other host, such as an external OpenID provider or a redirect
+ * to another domain, keeps the normal Android validation.
+ */
 fun OkHttpClient.Builder.withSslBypass(
   context: Context,
   clientCertAlias: String?,
+  trustedHosts: Set<String>,
 ): OkHttpClient.Builder {
-  val trustAll =
-    object : X509TrustManager {
-      override fun checkClientTrusted(
-        chain: Array<X509Certificate>,
-        authType: String,
-      ) {
-      }
-
-      override fun checkServerTrusted(
-        chain: Array<X509Certificate>,
-        authType: String,
-      ) {
-      }
-
-      override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
-    }
-
+  val trustManager = HostScopedTrustManager(trustedHosts, systemTrustManager)
   val keyManagers = buildKeyManagers(context, clientCertAlias)
 
   val sslContext =
     SSLContext.getInstance("TLS").apply {
-      init(keyManagers, arrayOf<TrustManager>(trustAll), SecureRandom())
+      init(keyManagers, arrayOf<TrustManager>(trustManager), SecureRandom())
     }
 
+  val defaultHostnameVerifier = HttpsURLConnection.getDefaultHostnameVerifier()
+
   return this
-    .sslSocketFactory(sslContext.socketFactory, trustAll)
-    .hostnameVerifier { _, _ -> true }
+    .sslSocketFactory(sslContext.socketFactory, trustManager)
+    .hostnameVerifier { host, session ->
+      bypassCertificateCheck(host, trustedHosts) || defaultHostnameVerifier.verify(host, session)
+    }
+}
+
+/** Whether [host] is one of the hosts the SSL bypass applies to; an unknown host never is. */
+internal fun bypassCertificateCheck(
+  host: String?,
+  trustedHosts: Set<String>,
+): Boolean = host != null && host.lowercase().trimEnd('.') in trustedHosts
+
+/**
+ * Trusts any server certificate for [trustedHosts] and validates every other host with the
+ * system trust store. The host is read from the TLS session being negotiated; when it cannot be
+ * known, the normal validation applies.
+ */
+@SuppressLint("CustomX509TrustManager")
+private class HostScopedTrustManager(
+  private val trustedHosts: Set<String>,
+  private val system: X509TrustManager,
+) : X509ExtendedTrustManager() {
+  override fun checkServerTrusted(
+    chain: Array<X509Certificate>,
+    authType: String,
+    socket: Socket?,
+  ) {
+    if (bypassCertificateCheck((socket as? SSLSocket)?.handshakeSession?.peerHost, trustedHosts)) return
+    system.checkServerTrusted(chain, authType)
+  }
+
+  override fun checkServerTrusted(
+    chain: Array<X509Certificate>,
+    authType: String,
+    engine: SSLEngine?,
+  ) {
+    if (bypassCertificateCheck(engine?.peerHost, trustedHosts)) return
+    system.checkServerTrusted(chain, authType)
+  }
+
+  override fun checkServerTrusted(
+    chain: Array<X509Certificate>,
+    authType: String,
+  ) = system.checkServerTrusted(chain, authType)
+
+  override fun checkClientTrusted(
+    chain: Array<X509Certificate>,
+    authType: String,
+    socket: Socket?,
+  ) = system.checkClientTrusted(chain, authType)
+
+  override fun checkClientTrusted(
+    chain: Array<X509Certificate>,
+    authType: String,
+    engine: SSLEngine?,
+  ) = system.checkClientTrusted(chain, authType)
+
+  override fun checkClientTrusted(
+    chain: Array<X509Certificate>,
+    authType: String,
+  ) = system.checkClientTrusted(chain, authType)
+
+  override fun getAcceptedIssuers(): Array<X509Certificate> = system.acceptedIssuers
 }
 
 private fun buildKeyManagers(

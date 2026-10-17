@@ -4,6 +4,8 @@ import android.content.Context
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import org.grakovne.lissen.R
+import org.grakovne.lissen.common.announcement.AnnouncementBus
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -16,11 +18,32 @@ import java.io.File
 class LissenConfigProviderTest {
   private val context = mockk<Context>(relaxed = true)
   private val backupManager = mockk<SettingsBackupManager>(relaxed = true)
+  private val announcements = mockk<AnnouncementBus>(relaxed = true)
   private lateinit var provider: LissenConfigProvider
 
   @BeforeEach
   fun setup() {
-    provider = LissenConfigProvider(context, backupManager)
+    every { backupManager.importSettings(any()) } returns ImportReport()
+    provider = LissenConfigProvider(context, backupManager, announcements)
+  }
+
+  @Nested
+  inner class SslBypassReport {
+    @Test
+    fun `an SSL bypass left out of the import is announced`() {
+      every { backupManager.importSettings(any()) } returns ImportReport(sslBypassSkipped = true)
+
+      assertTrue(provider.importConfig("""{"bypassSsl":true}"""))
+
+      verify { announcements.announce(R.string.announcement_ssl_bypass_not_imported) }
+    }
+
+    @Test
+    fun `an ordinary import announces nothing`() {
+      assertTrue(provider.importConfig("""{"colorScheme":"DARK"}"""))
+
+      verify(exactly = 0) { announcements.announce(any(), *anyVararg()) }
+    }
   }
 
   @Nested

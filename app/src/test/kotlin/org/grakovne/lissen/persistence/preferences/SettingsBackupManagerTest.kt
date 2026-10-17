@@ -318,7 +318,6 @@ class SettingsBackupManagerTest {
           downloadChaptersCount = 12,
           crashReportingEnabled = false,
           activityLoggingEnabled = false,
-          bypassSsl = true,
           userAgent = "CustomAgent/2.0",
         ),
       )
@@ -332,8 +331,21 @@ class SettingsBackupManagerTest {
       verify { editor.putInt("download_chapters_count", 12) }
       verify { editor.putBoolean("acra.enable", false) }
       verify { editor.putBoolean("activity_logging_enabled", false) }
-      verify { editor.putBoolean("bypass_ssl", true) }
       verify { editor.putString("user_agent", "CustomAgent/2.0") }
+    }
+
+    @Test
+    fun `never imports the SSL bypass and reports that it was left out`() {
+      val report = preferences.importSettings(SettingsBackup(bypassSsl = true))
+
+      verify(exactly = 0) { editor.putBoolean("bypass_ssl", any()) }
+      assertEquals(true, report.sslBypassSkipped)
+    }
+
+    @Test
+    fun `nothing to report when the backup does not ask for the SSL bypass`() {
+      assertEquals(false, preferences.importSettings(SettingsBackup(bypassSsl = false)).sslBypassSkipped)
+      assertEquals(false, preferences.importSettings(SettingsBackup()).sslBypassSkipped)
     }
 
     @Test

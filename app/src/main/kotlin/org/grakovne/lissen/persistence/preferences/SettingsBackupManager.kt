@@ -54,7 +54,12 @@ class SettingsBackupManager
       )
     }
 
-    fun importSettings(backup: SettingsBackup) {
+    /**
+     * Applies a backup. The SSL bypass is never imported: a shared or tampered settings file
+     * must not silently turn off certificate checks. The report says when the file asked for it,
+     * so the user can be told and enable it by hand if their server needs it.
+     */
+    fun importSettings(backup: SettingsBackup): ImportReport {
       backup.colorScheme
         ?.let { runCatching { ColorScheme.valueOf(it) }.getOrNull() }
         ?.let { appearance.saveColorScheme(it) }
@@ -107,10 +112,11 @@ class SettingsBackupManager
         }
       }
 
-      backup.bypassSsl?.let { connection.saveSslBypass(it) }
       backup.userAgent?.let { connection.saveUserAgent(it) }
       backup.customHeaders?.let { connection.saveCustomHeaders(it) }
       backup.localUrls?.let { connection.saveLocalUrls(it) }
+
+      return ImportReport(sslBypassSkipped = backup.bypassSsl == true && connection.getSslBypass().not())
     }
 
     private fun org.grakovne.lissen.domain.TimerOption.toDto() =
@@ -137,3 +143,8 @@ class SettingsBackupManager
         }
       }
   }
+
+/** What an import left out on purpose, for the listener to be told. */
+data class ImportReport(
+  val sslBypassSkipped: Boolean = false,
+)
