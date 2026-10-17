@@ -11,7 +11,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -65,17 +67,33 @@ fun HomeScreen(
   LazyColumn(
     modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
   ) {
-    // Screen title, exposed as the first heading so TalkBack announces where the user landed.
+    // Screen title, exposed as the first heading so TalkBack announces where the user landed,
+    // followed by the entry point to the app settings (the Library is no longer the only way in).
     item(key = "home_title") {
-      Text(
-        text = stringResource(R.string.home_title),
-        style = MaterialTheme.typography.headlineSmall,
-        fontWeight = FontWeight.Bold,
+      Row(
         modifier =
           Modifier
-            .padding(top = 16.dp, bottom = 8.dp)
-            .semantics { heading() },
-      )
+            .fillMaxWidth()
+            .padding(top = 16.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(
+          text = stringResource(R.string.home_title),
+          style = MaterialTheme.typography.headlineSmall,
+          fontWeight = FontWeight.Bold,
+          modifier =
+            Modifier
+              .weight(1f)
+              .semantics { heading() },
+        )
+
+        IconButton(onClick = { navController.showSettings() }) {
+          Icon(
+            imageVector = Icons.Outlined.Settings,
+            contentDescription = stringResource(R.string.a11y_settings),
+          )
+        }
+      }
     }
 
     if (loadFailed && loading.not()) {
