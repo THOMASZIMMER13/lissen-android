@@ -1,0 +1,92 @@
+name: Fork APK
+
+# Builds an installable APK of this accessible fork on GitHub-hosted runners, for every push
+# on any branch (and on demand). The upstream workflows (app_build.yml, instrumented_tests.yml)
+# need the original author's self-hosted runner and are skipped outside the upstream repository.
+
+on:
+  push:
+    branches: [ "**" ]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    if: github.repository != 'GrakovNe/lissen-android'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set Up JDK
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'zulu'
+          java-version: '25'
+
+      - name: Set Up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Change wrapper permissions
+        run: chmod +x ./gradlew
+
+      - name: Set short commit id
+        run: echo "short_sha=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
+
+      # Debug APK: always built, installable as "Lissen Access (DEBUG)" next to the official app.
+      - name: Build debug APK
+        run: ./gradlew :app:assembleDebug -Proom.schemaLocation=$GITHUB_WORKSPACE/app/schemas
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v5
+        with:
+          name: lissen-access-debug-${{ env.short_sha }}
+          path: app/build/outputs/apk/debug/*.apk
+
+      # Signed release APK: only built when the signing secrets are configured in the repository
+      # (Settings > Secrets and variables > Actions): RELEASE_KEYSTORE_BASE64 (the .jks file in
+      # base64), RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD.
+      - name: Build signed release APK
+        id: release
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$RELEASE_KEYSTORE_BASE64" ]; then
+            echo "No signing secrets configured: skipping the release APK."
+            echo "built=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          ./gradlew :app:assembleRelease \
+            -Proom.schemaLocation=$GITHUB_WORKSPACE/app/schemas \
+            -PRELEASE_STORE_FILE="$RUNNER_TEMP/release.jks" \
+            -PRELEASE_STORE_PASSWORD="$RELEASE_STORE_PASSWORD" \
+            -PRELEASE_KEY_ALIAS="$RELEASE_KEY_ALIAS" \
+            -PRELEASE_KEY_PASSWORD="$RELEASE_KEY_PASSWORD"
+          rm -f "$RUNNER_TEMP/release.jks"
+          echo "built=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload release APK
+        if: steps.release.outputs.built == 'true'
+        uses: actions/upload-artifact@v5
+        with:
+          name: lissen-access-release-${{ env.short_sha }}
+          path: app/build/outputs/apk/release/*.apk
+
+      # Runs after the APK upload so a failing test never hides the APK, while still marking
+      # the run as failed.
+      - name: Run unit tests
+        run: ./gradlew :app:testDebugUnitTest -Proom.schemaLocation=$GITHUB_WORKSPACE/app/schemas
+
+      - name: Upload unit test report
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: unit-test-report-${{ env.short_sha }}
+          path: app/build/reports/tests/testDebugUnitTest/
