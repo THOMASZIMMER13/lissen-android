@@ -9,16 +9,22 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -32,6 +38,7 @@ import org.grakovne.lissen.persistence.preferences.PlaybackPreferences
 import org.grakovne.lissen.persistence.preferences.SessionPreferences
 import org.grakovne.lissen.ui.screens.home.HomeScreen
 import org.grakovne.lissen.ui.screens.library.LibraryScreen
+import org.grakovne.lissen.ui.screens.library.composables.MiniPlayerComposable
 import org.grakovne.lissen.ui.screens.login.LoginScreen
 import org.grakovne.lissen.ui.screens.player.PlayerScreen
 import org.grakovne.lissen.ui.screens.search.SearchScreen
@@ -48,6 +55,7 @@ import org.grakovne.lissen.ui.screens.settings.advanced.SeekSettingsScreen
 import org.grakovne.lissen.ui.screens.settings.advanced.SleepTimerSettingsScreen
 import org.grakovne.lissen.ui.screens.settings.advanced.cache.CacheSettingsScreen
 import org.grakovne.lissen.ui.screens.settings.advanced.cache.CachedItemsSettingsScreen
+import org.grakovne.lissen.viewmodel.PlayerViewModel
 
 private val enterTransition: EnterTransition =
   slideInHorizontally(initialOffsetX = { it }, animationSpec = tween()) +
@@ -106,23 +114,50 @@ fun AppNavHost(
   val navBackStackEntry by navController.currentBackStackEntryAsState()
   val currentRoute = navBackStackEntry?.destination?.route
 
-  PlaybackInterruptionAnnouncer()
+  // One player view model for the app-wide pieces (mini player, interruption announcements);
+  // the screens' own instances read the same MediaRepository singleton.
+  val playerViewModel: PlayerViewModel = hiltViewModel()
+  val playingBook by playerViewModel.book.collectAsState()
+
+  PlaybackInterruptionAnnouncer(playerViewModel)
 
   Scaffold(
     modifier = Modifier.fillMaxSize(),
     bottomBar = {
       if (currentRoute in bottomBarRoutes) {
-        LissenBottomBar(
-          currentRoute = currentRoute,
-          navigationService = navigationService,
-        )
+        // The mini player sits above the tabs on every tab: TalkBack reaches it after the
+        // screen content and before the tab bar.
+        Column {
+          playingBook?.let { book ->
+            Surface(shadowElevation = 4.dp) {
+              MiniPlayerComposable(
+                navController = navigationService,
+                book = book,
+                imageLoader = imageLoader,
+                playerViewModel = playerViewModel,
+                libraryType = book.libraryType ?: playerViewModel.preferredLibraryType(),
+              )
+            }
+          }
+
+          LissenBottomBar(
+            currentRoute = currentRoute,
+            navigationService = navigationService,
+          )
+        }
       }
     },
   ) { innerPadding ->
     NavHost(
       navController = navController,
       startDestination = startDestination,
-      modifier = Modifier.fillMaxSize().padding(innerPadding),
+      // consumeWindowInsets: the system bar insets this Scaffold already applies are not added
+      // again by the screens' own systemBarsPadding() / Scaffold insets (edge-to-edge app).
+      modifier =
+        Modifier
+          .fillMaxSize()
+          .padding(innerPadding)
+          .consumeWindowInsets(innerPadding),
       enterTransition = { enterTransition },
       exitTransition = { exitTransition },
       popEnterTransition = { popEnterTransition },

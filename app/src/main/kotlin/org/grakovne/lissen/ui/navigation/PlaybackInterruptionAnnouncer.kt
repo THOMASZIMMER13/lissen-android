@@ -9,7 +9,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.hilt.navigation.compose.hiltViewModel
 import org.grakovne.lissen.R
 import org.grakovne.lissen.playback.PlaybackInterruption
 import org.grakovne.lissen.playback.interruptionToAnnounce
@@ -21,7 +20,7 @@ import org.grakovne.lissen.viewmodel.PlayerViewModel
  * graph, so the listener hears it whichever tab or screen is shown.
  */
 @Composable
-fun PlaybackInterruptionAnnouncer(playerViewModel: PlayerViewModel = hiltViewModel()) {
+fun PlaybackInterruptionAnnouncer(playerViewModel: PlayerViewModel) {
   val interruption by playerViewModel.playbackInterruption.collectAsState()
   val view = LocalView.current
 

@@ -38,6 +38,9 @@ class PlayerViewModel
     /** The stored ordering of the item the screen shows, which may not be the playing one yet. */
     fun episodeOrdering(itemId: String): Flow<EpisodeOrderingConfiguration?> = libraryPreferences.episodeOrderingFlow.map { it[itemId] }
 
+    /** Library type to fall back on when the playing item does not carry its own. */
+    fun preferredLibraryType(): LibraryType? = libraryPreferences.getPreferredLibrary()?.type
+
     val currentChapterIndex: StateFlow<Int> = mediaRepository.currentChapterIndex
     val currentChapterPosition: StateFlow<Double> = mediaRepository.currentChapterPosition
 
