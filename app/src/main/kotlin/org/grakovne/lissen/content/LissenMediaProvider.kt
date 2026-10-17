@@ -113,7 +113,7 @@ class LissenMediaProvider
       )
 
       // written as pending first: if the server never gets it, the queue sends it later
-      val written = localCacheRepository.syncProgress(detailedItem, progress)
+      val written = saveLocalProgress(detailedItem, progress)
 
       return provideChannelFor(detailedItem.libraryType)
         .syncProgress(sessionId, progress, timeListened)
@@ -123,6 +123,16 @@ class LissenMediaProvider
           }
         }
     }
+
+    /**
+     * Stores the position locally only, as pending: used while no server session could be
+     * opened (expired session, server error), so that listening is still kept and the queue
+     * sends it once the server accepts it again. Returns the write's timestamp.
+     */
+    suspend fun saveLocalProgress(
+      detailedItem: DetailedItem,
+      progress: PlaybackProgress,
+    ): Long = localCacheRepository.syncProgress(detailedItem, progress)
 
     suspend fun fetchBookCover(bookId: String): OperationResult<File> {
       Timber.d("Fetching book cover: bookId=$bookId")
@@ -309,8 +319,15 @@ class LissenMediaProvider
           onSuccess = {
             OperationResult.Success(it)
           },
-          onFailure = {
-            OperationResult.Success(PlaybackSession.local(itemId))
+          // Only an unreachable server (offline, DNS, timeout) means "listen locally for now".
+          // An expired session (401/403 after the token refresh failed) or a server error is
+          // returned as such: turning it into a local session hid it, and progress then never
+          // reached the server without the listener ever knowing.
+          onFailure = { error ->
+            when (error.code) {
+              OperationError.NetworkError -> OperationResult.Success(PlaybackSession.local(itemId))
+              else -> error
+            }
           },
         )
     }

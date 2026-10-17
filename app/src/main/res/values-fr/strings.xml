@@ -262,6 +262,7 @@
     <string name="a11y_chapter_finished">Terminé</string>
     <string name="a11y_play_chapter">Lire</string>
     <string name="login_in_progress">Connexion en cours…</string>
+    <string name="announcement_session_expired">Session expirée. Reconnectez-vous pour synchroniser votre progression.</string>
     <plurals name="search_results_count">
         <item quantity="one">%d résultat</item>
         <item quantity="other">%d résultats</item>

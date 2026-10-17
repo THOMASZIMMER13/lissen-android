@@ -696,6 +696,30 @@ class LissenMediaProviderTest {
         assertEquals("book-1", session.itemId)
         assertEquals(PlaybackSessionSource.LOCAL, session.sessionSource)
       }
+
+    @Test
+    fun `an expired session is reported, not hidden behind a local session`() =
+      runBlocking {
+        coEvery {
+          mediaChannel.startPlayback(any(), any(), any(), any())
+        } returns OperationResult.Error(OperationError.Unauthorized)
+
+        val result = provider.startPlayback("book-1", "ep-1", listOf("audio/mp3"), "device-1")
+
+        assertEquals(OperationError.Unauthorized, (result as OperationResult.Error).code)
+      }
+
+    @Test
+    fun `a server error is reported, not hidden behind a local session`() =
+      runBlocking {
+        coEvery {
+          mediaChannel.startPlayback(any(), any(), any(), any())
+        } returns OperationResult.Error(OperationError.InternalError)
+
+        val result = provider.startPlayback("book-1", "ep-1", listOf("audio/mp3"), "device-1")
+
+        assertEquals(OperationError.InternalError, (result as OperationResult.Error).code)
+      }
   }
 
   @Nested
