@@ -20,7 +20,8 @@ import androidx.compose.ui.unit.dp
 import org.grakovne.lissen.R
 
 /**
- * Temporary tab screen used while a real screen (Home, Collections, Search) is being built.
+ * Temporary tab screen for a destination whose real screen is not built yet (currently none;
+ * kept for the future Collections tab).
  * Kept intentionally simple and accessible: an icon, the tab title, and a "coming soon" note.
  */
 @Composable

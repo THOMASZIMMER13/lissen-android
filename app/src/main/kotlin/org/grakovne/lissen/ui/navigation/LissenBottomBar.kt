@@ -3,7 +3,6 @@ package org.grakovne.lissen.ui.navigation
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
@@ -32,9 +31,9 @@ data class BottomTab(
 )
 
 /**
- * The AudioBooth-style bottom navigation: Home, Library, Collections, Downloads, Search.
- * Library and Downloads render real screens; Home, Collections and Search show a temporary
- * placeholder until their real screens are built.
+ * The AudioBooth-style bottom navigation: Home, Library, Downloads, Search. A Collections tab
+ * is intentionally left out until Audiobookshelf collections are actually implemented, so no
+ * tab leads to an empty placeholder (PlaceholderScreen is kept for that future tab).
  */
 val bottomTabs: List<BottomTab> =
   listOf(
@@ -49,12 +48,6 @@ val bottomTabs: List<BottomTab> =
       icon = Icons.AutoMirrored.Filled.MenuBook,
       labelRes = R.string.library_screen_library_title,
       navigate = { it.showLibraryTab() },
-    ),
-    BottomTab(
-      routePattern = ROUTE_COLLECTIONS,
-      icon = Icons.Filled.Collections,
-      labelRes = R.string.bottom_tab_collections,
-      navigate = { it.showCollections() },
     ),
     BottomTab(
       routePattern = ROUTE_DOWNLOADS,

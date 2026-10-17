@@ -166,7 +166,7 @@ fun PlayerScreen(
     when {
       searchRequested -> playerViewModel.dismissSearch()
       playingQueueExpanded -> playerViewModel.collapsePlayingQueue()
-      playInstantly -> navController.showLibrary(clearHistory = true)
+      playInstantly -> navController.showHomeAsRoot()
       else -> navController.goBack()
     }
   }

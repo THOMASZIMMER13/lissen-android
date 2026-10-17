@@ -9,7 +9,6 @@ const val ROUTE_LOGIN = "login_screen"
 
 // Bottom navigation top-level destinations (AudioBooth-style tab bar).
 const val ROUTE_HOME = "home_screen"
-const val ROUTE_COLLECTIONS = "collections_screen"
 const val ROUTE_DOWNLOADS = "downloads_screen"
 const val ROUTE_SEARCH = "search_screen"
 

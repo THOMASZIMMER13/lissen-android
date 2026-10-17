@@ -537,6 +537,7 @@ fun LibraryScreen(
                       isFavorite = favorites.contains(entry.book.id),
                       onToggleFavorite = { libraryViewModel.toggleFavorite(entry.book.id) },
                       onDownload = { libraryViewModel.download(entry.book.id) },
+                      cachingModelView = cachingModelView,
                     )
                   }
 

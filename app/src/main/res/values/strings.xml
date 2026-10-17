@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">Lissen</string>
+    <string name="app_name" translatable="false">Lissen Access</string>
     <string name="a11y_back">Back</string>
     <string name="a11y_item_details">Details</string>
     <string name="a11y_expanded">Expanded</string>
@@ -319,6 +319,10 @@
     <string name="home_section_new">New</string>
     <string name="home_section_favorites">Favorites</string>
     <string name="home_action_download">Download</string>
+    <string name="home_action_remove_download">Remove download</string>
+    <string name="home_downloaded_badge">Downloaded</string>
+    <string name="home_load_failed">Some of your Home could not be loaded. Check your connection.</string>
+    <string name="home_retry">Retry</string>
     <string name="player_screen_download_in_progress">Downloading, %1$d%%</string>
     <string name="a11y_timer_off">Disable timer</string>
     <string name="a11y_delete_local_url">Delete this local address</string>

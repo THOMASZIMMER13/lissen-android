@@ -111,7 +111,7 @@ class AppActivity : ComponentActivity() {
       }
 
       AppLaunchAction.MANAGE_DOWNLOADS -> {
-        appNavigationService.showCachedItemsSettings()
+        appNavigationService.showDownloads()
       }
 
       AppLaunchAction.DEFAULT -> {}

@@ -35,7 +35,18 @@ class AppNavigationService(
 
   fun showHome() = showTab(ROUTE_HOME)
 
-  fun showCollections() = showTab(ROUTE_COLLECTIONS)
+  /**
+   * Makes Home the new root of the back stack (after login, or when leaving a player that was
+   * opened directly at launch), mirroring Home being the default start destination.
+   */
+  fun showHomeAsRoot() {
+    host.navigate(ROUTE_HOME) {
+      val startId = host.graph.findStartDestination().id
+      popUpTo(startId) { inclusive = true }
+
+      launchSingleTop = true
+    }
+  }
 
   fun showDownloads() = showTab(ROUTE_DOWNLOADS)
 

@@ -9,14 +9,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -34,14 +38,18 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import kotlinx.coroutines.launch
 import org.grakovne.lissen.R
+import org.grakovne.lissen.domain.CacheStatus
 import org.grakovne.lissen.ui.navigation.AppNavigationService
+import org.grakovne.lissen.viewmodel.CachingModelView
 import org.grakovne.lissen.viewmodel.HomeViewModel
 
 @Composable
 fun HomeScreen(
   navController: AppNavigationService,
   viewModel: HomeViewModel = hiltViewModel(),
+  cachingModelView: CachingModelView = hiltViewModel(),
 ) {
   LaunchedEffect(Unit) { viewModel.refresh() }
 
@@ -50,6 +58,7 @@ fun HomeScreen(
   val favoriteBooks by viewModel.favoriteBooks.collectAsState()
   val newBooks by viewModel.newBooks.collectAsState()
   val loading by viewModel.loading.collectAsState()
+  val loadFailed by viewModel.loadFailed.collectAsState()
 
   val isEmpty = continueListening.isEmpty() && newBooks.isEmpty() && favoriteBooks.isEmpty()
 
@@ -69,7 +78,11 @@ fun HomeScreen(
       )
     }
 
-    if (isEmpty) {
+    if (loadFailed && loading.not()) {
+      item(key = "home_error") {
+        HomeLoadError(onRetry = { viewModel.refresh() })
+      }
+    } else if (isEmpty) {
       item(key = "home_status") {
         // Polite live region: announces "Loading…" then the content once it arrives, so a
         // screen-reader user is not left in silence while the shelves are being fetched.
@@ -97,6 +110,8 @@ fun HomeScreen(
 
       items(continueListening, key = { "continue_${it.id}" }) { book ->
         HomeBookRow(
+          bookId = book.id,
+          cachingModelView = cachingModelView,
           title = book.title,
           author = book.author,
           isFavorite = favorites.contains(book.id),
@@ -118,6 +133,8 @@ fun HomeScreen(
 
       items(newBooks, key = { "new_${it.id}" }) { book ->
         HomeBookRow(
+          bookId = book.id,
+          cachingModelView = cachingModelView,
           title = book.title,
           author = book.author,
           isFavorite = favorites.contains(book.id),
@@ -138,6 +155,8 @@ fun HomeScreen(
 
       items(favoriteBooks, key = { "favorite_${it.id}" }) { book ->
         HomeBookRow(
+          bookId = book.id,
+          cachingModelView = cachingModelView,
           title = book.title,
           author = book.author,
           isFavorite = true,
@@ -146,6 +165,25 @@ fun HomeScreen(
           onDownload = { viewModel.download(book.id) },
         )
       }
+    }
+  }
+}
+
+/**
+ * Shown when a shelf could not be loaded. The message is a polite live region so TalkBack
+ * announces the failure instead of leaving the user with a silent, empty or stale screen.
+ */
+@Composable
+private fun HomeLoadError(onRetry: () -> Unit) {
+  Column(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
+    Text(
+      text = stringResource(R.string.home_load_failed),
+      style = MaterialTheme.typography.bodyLarge,
+      color = MaterialTheme.colorScheme.error,
+      modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
+    TextButton(onClick = onRetry) {
+      Text(text = stringResource(R.string.home_retry))
     }
   }
 }
@@ -178,6 +216,8 @@ private fun SectionHeader(
 
 @Composable
 private fun HomeBookRow(
+  bookId: String,
+  cachingModelView: CachingModelView,
   title: String,
   author: String?,
   isFavorite: Boolean,
@@ -186,6 +226,19 @@ private fun HomeBookRow(
   onDownload: () -> Unit,
   progressPercent: Int? = null,
 ) {
+  // Same reactive sources as the player: the Room-backed flow re-emits whenever the book is
+  // added to or removed from the local cache, and the progress flow tracks an ongoing download,
+  // so the row's actions and spoken state follow the download without a manual refresh.
+  val isDownloaded by remember(bookId) { cachingModelView.provideCacheState(bookId) }.collectAsState(initial = false)
+  val cacheState by remember(bookId) { cachingModelView.getProgress(bookId) }.collectAsState()
+  val downloadingPercent =
+    if (cacheState.status is CacheStatus.Caching) {
+      (cacheState.progress.coerceIn(0.0, 1.0) * 100).toInt()
+    } else {
+      null
+    }
+  val coroutineScope = rememberCoroutineScope()
+
   // Exposed to TalkBack as custom actions (double-tap-and-hold menu), so the whole row stays a
   // single, simple target while still offering favorite and download actions.
   val favoriteActionLabel =
@@ -193,9 +246,17 @@ private fun HomeBookRow(
       if (isFavorite) R.string.home_action_remove_favorite else R.string.home_action_add_favorite,
     )
   val downloadActionLabel = stringResource(R.string.home_action_download)
+  val removeDownloadActionLabel = stringResource(R.string.home_action_remove_download)
   val favoriteBadge = stringResource(R.string.home_favorite_badge)
   // Progress is spoken as the row's state ("45% listened") instead of being a separate swipe stop.
   val progressText = progressPercent?.let { stringResource(R.string.home_progress_percent, it) }
+  val downloadText =
+    when {
+      downloadingPercent != null -> stringResource(R.string.player_screen_download_in_progress, downloadingPercent)
+      isDownloaded -> stringResource(R.string.home_downloaded_badge)
+      else -> null
+    }
+  val stateText = listOfNotNull(progressText, downloadText).joinToString(", ").ifEmpty { null }
 
   Row(
     modifier =
@@ -204,18 +265,34 @@ private fun HomeBookRow(
         .clickable(onClick = onClick)
         .semantics(mergeDescendants = true) {
           role = Role.Button
-          if (progressText != null) {
-            stateDescription = progressText
+          if (stateText != null) {
+            stateDescription = stateText
           }
           customActions =
-            listOf(
+            listOfNotNull(
               CustomAccessibilityAction(favoriteActionLabel) {
                 onToggleFavorite()
                 true
               },
-              CustomAccessibilityAction(downloadActionLabel) {
-                onDownload()
-                true
+              // No download action while a download is running; once downloaded, offer removal.
+              when {
+                downloadingPercent != null -> {
+                  null
+                }
+
+                isDownloaded -> {
+                  CustomAccessibilityAction(removeDownloadActionLabel) {
+                    coroutineScope.launch { cachingModelView.dropCache(bookId) }
+                    true
+                  }
+                }
+
+                else -> {
+                  CustomAccessibilityAction(downloadActionLabel) {
+                    onDownload()
+                    true
+                  }
+                }
               },
             )
         }.padding(vertical = 12.dp),
@@ -235,6 +312,16 @@ private fun HomeBookRow(
           maxLines = 1,
         )
       }
+    }
+
+    if (isDownloaded && downloadingPercent == null) {
+      Icon(
+        imageVector = Icons.Filled.DownloadDone,
+        // Decorative: the downloaded state is already spoken through the row's stateDescription.
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 8.dp),
+      )
     }
 
     if (isFavorite) {

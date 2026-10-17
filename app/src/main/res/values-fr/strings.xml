@@ -237,6 +237,10 @@
     <string name="home_section_new">Nouveautés</string>
     <string name="home_section_favorites">Favoris</string>
     <string name="home_action_download">Télécharger</string>
+    <string name="home_action_remove_download">Supprimer le téléchargement</string>
+    <string name="home_downloaded_badge">Téléchargé</string>
+    <string name="home_load_failed">Une partie de l\'accueil n\'a pas pu être chargée. Vérifiez votre connexion.</string>
+    <string name="home_retry">Réessayer</string>
     <string name="player_screen_download_in_progress">Téléchargement : %1$d %%</string>
     <string name="a11y_timer_off">Désactiver le minuteur</string>
     <string name="a11y_delete_local_url">Supprimer cette adresse locale</string>

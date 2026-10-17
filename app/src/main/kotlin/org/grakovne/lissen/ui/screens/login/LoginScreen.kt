@@ -127,7 +127,7 @@ fun LoginScreen(
 
     when (loginState) {
       is LoginState.Success -> {
-        navController.showLibrary(clearHistory = true)
+        navController.showHomeAsRoot()
       }
 
       is LoginState.Error -> {

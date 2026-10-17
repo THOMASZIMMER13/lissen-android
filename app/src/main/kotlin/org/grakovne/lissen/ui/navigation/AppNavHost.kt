@@ -8,16 +8,17 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -29,7 +30,6 @@ import org.grakovne.lissen.R
 import org.grakovne.lissen.common.NetworkService
 import org.grakovne.lissen.persistence.preferences.PlaybackPreferences
 import org.grakovne.lissen.persistence.preferences.SessionPreferences
-import org.grakovne.lissen.ui.screens.common.PlaceholderScreen
 import org.grakovne.lissen.ui.screens.home.HomeScreen
 import org.grakovne.lissen.ui.screens.library.LibraryScreen
 import org.grakovne.lissen.ui.screens.login.LoginScreen
@@ -88,7 +88,7 @@ fun AppNavHost(
         }
 
         appLaunchAction == AppLaunchAction.MANAGE_DOWNLOADS -> {
-          ROUTE_SETTINGS_CACHED_ITEMS
+          ROUTE_DOWNLOADS
         }
 
         appLaunchAction == AppLaunchAction.CONTINUE_PLAYBACK && book != null -> {
@@ -96,7 +96,7 @@ fun AppNavHost(
         }
 
         else -> {
-          ROUTE_LIBRARY
+          ROUTE_HOME
         }
       }
     }
@@ -155,12 +155,14 @@ fun AppNavHost(
         // The Navigation component already URL-decodes argument values, so read them as-is.
         val linkedSearchToken = backStackEntry.arguments?.getString(ARG_LINKED_SEARCH_TOKEN)
 
-        LibraryScreen(
-          navController = navigationService,
-          imageLoader = imageLoader,
-          networkService = networkService,
-          linkedSearchToken = linkedSearchToken,
-        )
+        TabPane(title = stringResource(R.string.library_screen_library_title)) {
+          LibraryScreen(
+            navController = navigationService,
+            imageLoader = imageLoader,
+            networkService = networkService,
+            linkedSearchToken = linkedSearchToken,
+          )
+        }
       }
 
       composable(
@@ -201,34 +203,33 @@ fun AppNavHost(
         LoginScreen(navigationService)
       }
 
-      // Bottom-navigation tabs. Downloads reuses the existing cached-items screen; Home,
-      // Collections and Search are placeholders until their real screens are built.
+      // Bottom-navigation tabs. Downloads reuses the existing cached-items screen. Each tab is
+      // wrapped in a TabPane so TalkBack announces the tab's name when it is shown.
       composable(route = ROUTE_HOME) {
-        HomeScreen(navController = navigationService)
-      }
-
-      composable(route = ROUTE_COLLECTIONS) {
-        PlaceholderScreen(
-          title = stringResource(R.string.bottom_tab_collections),
-          icon = Icons.Filled.Collections,
-        )
+        TabPane(title = stringResource(R.string.bottom_tab_home)) {
+          HomeScreen(navController = navigationService)
+        }
       }
 
       composable(route = ROUTE_SEARCH) {
-        SearchScreen(navController = navigationService)
+        TabPane(title = stringResource(R.string.bottom_tab_search)) {
+          SearchScreen(navController = navigationService)
+        }
       }
 
       composable(route = ROUTE_DOWNLOADS) {
         // The downloads tab reuses the cached-items list but presents as a tab root:
         // "Downloads" title and no back arrow.
-        CachedItemsSettingsScreen(
-          onBack = { navigationService.showLibraryTab() },
-          imageLoader = imageLoader,
-          titleRes = R.string.bottom_tab_downloads,
-          showBackButton = false,
-          grouped = true,
-          navController = navigationService,
-        )
+        TabPane(title = stringResource(R.string.bottom_tab_downloads)) {
+          CachedItemsSettingsScreen(
+            onBack = { navigationService.showLibraryTab() },
+            imageLoader = imageLoader,
+            titleRes = R.string.bottom_tab_downloads,
+            showBackButton = false,
+            grouped = true,
+            navController = navigationService,
+          )
+        }
       }
 
       composable(route = ROUTE_SETTINGS) {
@@ -287,5 +288,19 @@ fun AppNavHost(
         AppearancePreferencesScreen(onBack = navigationService::goBack)
       }
     }
+  }
+}
+
+/**
+ * Root of a bottom-navigation tab. The pane title makes TalkBack announce the tab's name when
+ * its content appears, so switching tabs is not a silent context change.
+ */
+@Composable
+private fun TabPane(
+  title: String,
+  content: @Composable () -> Unit,
+) {
+  Box(modifier = Modifier.fillMaxSize().semantics { paneTitle = title }) {
+    content()
   }
 }

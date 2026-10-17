@@ -14,7 +14,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,17 +30,24 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.request.ImageRequest
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import org.grakovne.lissen.R
 import org.grakovne.lissen.common.LibraryGrouping
+import org.grakovne.lissen.content.cache.persistent.CacheState
 import org.grakovne.lissen.domain.Book
+import org.grakovne.lissen.domain.CacheStatus
 import org.grakovne.lissen.ui.components.AsyncShimmeringImage
 import org.grakovne.lissen.ui.components.BookCoverKey
 import org.grakovne.lissen.ui.navigation.AppNavigationService
+import org.grakovne.lissen.viewmodel.CachingModelView
 
 val LibraryItemCoverSize = 64.dp
 
@@ -51,8 +61,25 @@ fun BookComposable(
   isFavorite: Boolean = false,
   onToggleFavorite: (() -> Unit)? = null,
   onDownload: (() -> Unit)? = null,
+  cachingModelView: CachingModelView? = null,
 ) {
   val context = LocalContext.current
+
+  // When a CachingModelView is supplied, the download action and the spoken state follow the
+  // book's real download state (Room-backed flow + live progress), as on the Home screen.
+  val isDownloaded by remember(book.id, cachingModelView) {
+    cachingModelView?.provideCacheState(book.id) ?: flowOf(false)
+  }.collectAsState(initial = false)
+  val cacheState by remember(book.id, cachingModelView) {
+    cachingModelView?.getProgress(book.id) ?: MutableStateFlow(CacheState(CacheStatus.Idle))
+  }.collectAsState()
+  val downloadingPercent =
+    if (cacheState.status is CacheStatus.Caching) {
+      (cacheState.progress.coerceIn(0.0, 1.0) * 100).toInt()
+    } else {
+      null
+    }
+  val coroutineScope = rememberCoroutineScope()
 
   val openLabel = stringResource(R.string.a11y_open)
   // Precompute here: stringResource is not available inside the semantics lambda.
@@ -61,6 +88,13 @@ fun BookComposable(
       if (isFavorite) R.string.home_action_remove_favorite else R.string.home_action_add_favorite,
     )
   val downloadActionLabel = stringResource(R.string.home_action_download)
+  val removeDownloadActionLabel = stringResource(R.string.home_action_remove_download)
+  val downloadText =
+    when {
+      downloadingPercent != null -> stringResource(R.string.player_screen_download_in_progress, downloadingPercent)
+      isDownloaded -> stringResource(R.string.home_downloaded_badge)
+      else -> null
+    }
 
   val imageRequest =
     remember(book.id) {
@@ -87,15 +121,36 @@ fun BookComposable(
             )
           }
           onDownload?.let { callback ->
-            actions.add(
-              CustomAccessibilityAction(downloadActionLabel) {
-                callback()
-                true
-              },
-            )
+            // No download action while a download is running; once downloaded, offer removal.
+            when {
+              downloadingPercent != null -> {
+                Unit
+              }
+
+              isDownloaded && cachingModelView != null -> {
+                actions.add(
+                  CustomAccessibilityAction(removeDownloadActionLabel) {
+                    coroutineScope.launch { cachingModelView.dropCache(book.id) }
+                    true
+                  },
+                )
+              }
+
+              else -> {
+                actions.add(
+                  CustomAccessibilityAction(downloadActionLabel) {
+                    callback()
+                    true
+                  },
+                )
+              }
+            }
           }
           if (actions.isNotEmpty()) {
             customActions = actions
+          }
+          if (downloadText != null) {
+            stateDescription = downloadText
           }
         }.clickable(onClickLabel = openLabel, role = Role.Button) {
           navController.showPlayer(book.id, book.title, book.subtitle)

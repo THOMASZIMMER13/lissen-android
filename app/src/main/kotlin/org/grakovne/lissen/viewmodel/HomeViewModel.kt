@@ -6,6 +6,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,8 +26,8 @@ import java.io.Serializable
 import javax.inject.Inject
 
 /**
- * Backs the Home tab. For now it exposes the "continue listening" shelf and the local
- * favorites; the "new" and dedicated favorites shelves are added in a later step.
+ * Backs the Home tab: the "continue listening", "new" (recently added) and local favorites
+ * shelves, plus a loading flag and an error flag that the screen announces to screen readers.
  */
 @HiltViewModel
 class HomeViewModel
@@ -49,6 +52,11 @@ class HomeViewModel
     private val _loading = MutableStateFlow(false)
     val loading: StateFlow<Boolean> = _loading.asStateFlow()
 
+    // True when the last refresh could not load a shelf from the server, so the screen can say
+    // so (and offer a retry) instead of silently showing an empty or stale Home.
+    private val _loadFailed = MutableStateFlow(false)
+    val loadFailed: StateFlow<Boolean> = _loadFailed.asStateFlow()
+
     init {
       // Keep the resolved favorites shelf in sync as favorites are added/removed.
       viewModelScope.launch {
@@ -63,35 +71,56 @@ class HomeViewModel
       viewModelScope.launch {
         _loading.value = true
 
-        mediaChannel
-          .fetchRecentListenedBooks(libraryId)
-          .fold(
-            onSuccess = { _continueListening.value = it },
-            onFailure = { },
-          )
+        // Both shelves are fetched concurrently; each reports whether it succeeded.
+        val results =
+          coroutineScope {
+            listOf(
+              async {
+                mediaChannel
+                  .fetchRecentListenedBooks(libraryId)
+                  .fold(
+                    onSuccess = {
+                      _continueListening.value = it
+                      true
+                    },
+                    onFailure = { false },
+                  )
+              },
+              async {
+                mediaChannel
+                  .fetchRecentlyAddedBooks(libraryId)
+                  .fold(
+                    onSuccess = { books ->
+                      _newBooks.value = books.map { HomeShelfItem(id = it.id, title = it.title, author = it.author) }
+                      true
+                    },
+                    onFailure = { false },
+                  )
+              },
+            ).awaitAll()
+          }
 
-        mediaChannel
-          .fetchRecentlyAddedBooks(libraryId)
-          .fold(
-            onSuccess = { books ->
-              _newBooks.value = books.map { HomeShelfItem(id = it.id, title = it.title, author = it.author) }
-            },
-            onFailure = { },
-          )
-
+        _loadFailed.value = results.any { it.not() }
         _loading.value = false
       }
     }
 
+    /** Resolves every favorite concurrently, keeping the user's order and skipping failures. */
     private suspend fun resolveFavorites(ids: Set<String>) {
       _favoriteBooks.value =
-        ids.mapNotNull { id ->
-          mediaChannel
-            .fetchBook(id)
-            .fold(
-              onSuccess = { HomeShelfItem(id = it.id, title = it.title, author = it.author) },
-              onFailure = { null },
-            )
+        coroutineScope {
+          ids
+            .map { id ->
+              async {
+                mediaChannel
+                  .fetchBook(id)
+                  .fold(
+                    onSuccess = { HomeShelfItem(id = it.id, title = it.title, author = it.author) },
+                    onFailure = { null },
+                  )
+              }
+            }.awaitAll()
+            .filterNotNull()
         }
     }
 
