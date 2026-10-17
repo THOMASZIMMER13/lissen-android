@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import org.grakovne.lissen.R
+import org.grakovne.lissen.common.announcement.AnnouncementBus
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.content.cache.persistent.ContentCachingNotificationService.Companion.NOTIFICATION_ID
 import org.grakovne.lissen.domain.CacheStatus
@@ -43,6 +45,9 @@ class ContentCachingService : LifecycleService() {
   @Inject
   lateinit var registry: CachingSessionRegistry
 
+  @Inject
+  lateinit var announcements: AnnouncementBus
+
   @Volatile
   private var stopping = false
 
@@ -57,6 +62,13 @@ class ContentCachingService : LifecycleService() {
     startId: Int,
   ): Int {
     val action = intent?.action ?: return START_NOT_STICKY
+
+    // the notification's Cancel button: handled before any foreground promotion
+    if (action == CANCEL_ALL_ACTION) {
+      super.onStartCommand(intent, flags, startId)
+      cancelAllByUser()
+      return START_NOT_STICKY
+    }
 
     stopping = false
 
@@ -111,6 +123,29 @@ class ContentCachingService : LifecycleService() {
     wakeLock = null
     wifiLock?.takeIf { it.isHeld }?.release()
     wifiLock = null
+  }
+
+  /**
+   * The listener cancelled every download from the notification. Each item goes back to Idle
+   * (the same convention as the player's Stop: a cancellation is not announced as a failure),
+   * one announcement says so, and the service stops with its notification.
+   */
+  private fun cancelAllByUser() {
+    stopping = true
+
+    lifecycleScope.launch {
+      val cancelled = registry.cancelAll()
+      cancelled.forEach { cacheProgressBus.emit(it, CacheState(CacheStatus.Idle)) }
+
+      if (cancelled.isNotEmpty()) {
+        announcements.announce(R.string.announcement_downloads_cancelled)
+      }
+
+      stopForeground(STOP_FOREGROUND_REMOVE)
+      notificationService.cancel()
+      releaseLocks()
+      stopSelf()
+    }
   }
 
   private fun rejectStart(intent: Intent) {
@@ -230,8 +265,19 @@ class ContentCachingService : LifecycleService() {
       }
 
       false -> {
+        // read before the registry is drained: what this session actually finished
+        val completed =
+          registry
+            .notificationItems()
+            .filter { (_, state) -> state.status == CacheStatus.Completed }
+            .map { (item, _) -> item.title }
+
         stopForeground(STOP_FOREGROUND_REMOVE)
-        notificationService.cancel()
+
+        when (completed.isEmpty()) {
+          true -> notificationService.cancel()
+          false -> notificationService.updateCompletedNotification(completed)
+        }
       }
     }
 
@@ -242,6 +288,8 @@ class ContentCachingService : LifecycleService() {
 
   companion object {
     const val CACHE_ITEM_ACTION = "org.grakovne.lissen.CACHE_ITEM_ACTION"
+
+    const val CANCEL_ALL_ACTION = "org.grakovne.lissen.CANCEL_ALL_CACHING_ACTION"
 
     const val CACHING_TASK_EXTRA = "CACHING_TASK_EXTRA"
 
