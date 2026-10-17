@@ -329,14 +329,17 @@ class LissenMediaProvider
     ): OperationResult<DetailedItem> {
       Timber.d("Fetching book: bookId=$bookId, libraryType=$libraryType")
 
-      // The server drives the playback position: whenever the device is online we read the
-      // item from the server (regardless of the force-cache preference) and keep the server
+      // The server drives the playback position: whenever the device is online and the user has
+      // not forced the local cache, we read the item from the server and keep the server
       // position UNLESS the local copy holds a strictly more recent position — i.e. offline
       // listening not yet pushed back. That newer-of-the-two merge makes the server win for
       // genuine cross-device updates while never losing offline progress. When the server is
-      // unreachable we fall back to the local copy, so a downloaded book still resumes offline.
+      // unreachable, or the force-cache preference asks for strict offline use, we read the
+      // local copy only, so a downloaded book still resumes offline.
+      val useServer = networkService.isNetworkAvailable() && preferences.isForceCache().not()
+
       val fetched: OperationResult<DetailedItem> =
-        when (networkService.isNetworkAvailable()) {
+        when (useServer) {
           true -> {
             provideChannelFor(libraryType)
               .fetchBook(bookId)
