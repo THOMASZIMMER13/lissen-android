@@ -178,6 +178,9 @@ class MediaRepository
                   // re-sets it right after, so there is nothing to reconcile here.
                   is PlaybackEvent.TimerCancelled -> {}
 
+                  // only the fade cares: the remaining time shown stays the paused countdown's
+                  is PlaybackEvent.TimerPaused -> {}
+
                   is PlaybackEvent.TimerTick -> {
                     _timerRemaining.value = event.remainingSeconds
                   }

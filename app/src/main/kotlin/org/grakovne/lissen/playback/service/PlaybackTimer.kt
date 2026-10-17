@@ -29,8 +29,14 @@ class PlaybackTimer
 
           if (option == CurrentEpisodeTimerOption) {
             when (isPlaying) {
-              true -> timer = currentTimer.resume()
-              false -> currentTimer.pause()
+              true -> {
+                timer = currentTimer.resume()
+              }
+
+              false -> {
+                currentTimer.pause()
+                playbackEventBus.emit(PlaybackEvent.TimerPaused)
+              }
             }
           }
         }
