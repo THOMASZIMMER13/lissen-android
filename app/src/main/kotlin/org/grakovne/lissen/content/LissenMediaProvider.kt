@@ -27,6 +27,7 @@ import org.grakovne.lissen.domain.RecentBook
 import org.grakovne.lissen.domain.UserAccount
 import org.grakovne.lissen.persistence.preferences.LibraryPreferences
 import org.grakovne.lissen.playback.service.calculateChapterIndex
+import org.grakovne.lissen.playback.service.calculateChapterIndexAndPosition
 import timber.log.Timber
 import java.io.File
 import javax.inject.Inject
@@ -338,11 +339,11 @@ class LissenMediaProvider
 
       // The server drives the playback position: whenever the device is online and the user has
       // not forced the local cache, we read the item from the server and keep the server
-      // position UNLESS the local copy holds a strictly more recent position — i.e. offline
-      // listening not yet pushed back. That newer-of-the-two merge makes the server win for
-      // genuine cross-device updates while never losing offline progress. When the server is
-      // unreachable, or the force-cache preference asks for strict offline use, we read the
-      // local copy only, so a downloaded book still resumes offline.
+      // position UNLESS the local copy is still pending (listened offline, not pushed back yet)
+      // and more recent (see chooseProgress). The server wins for genuine cross-device updates
+      // while offline progress is never lost. When the server is unreachable, or the force-cache
+      // preference asks for local content, we read the local copy only, so a downloaded book
+      // still resumes offline.
       val useServer = networkService.isNetworkAvailable() && preferences.isForceCache().not()
 
       val fetched: OperationResult<DetailedItem> =
@@ -375,6 +376,67 @@ class LissenMediaProvider
         .map { applyOrdering(it) }
         .flatMap { moveToAvailableChapter(it) }
         .map { trimProgress(it) }
+    }
+
+    /**
+     * Sends one pending local position (listened while the server could not be reached) to the
+     * server, through the same endpoints as live playback: a session on the right chapter or
+     * episode, then a progress sync. If the server meanwhile got a newer position from another
+     * device, that one is kept locally instead. The local copy stays pending on any failure.
+     */
+    suspend fun pushPendingProgress(
+      itemId: String,
+      local: MediaProgress,
+      deviceId: String,
+      supportedMimeTypes: List<String>,
+    ): PendingPushOutcome {
+      val libraryType = localCacheRepository.fetchBook(itemId)?.libraryType
+      val channel = provideChannelFor(libraryType)
+
+      val serverItem =
+        when (val fetched = channel.fetchBook(itemId)) {
+          is OperationResult.Success -> ChapterOrdering.canonical(fetched.data)
+          is OperationResult.Error -> return PendingPushOutcome.FAILED
+        }
+
+      if (pendingPushAction(local, serverItem.progress) == PendingPushAction.ACCEPT_SERVER) {
+        serverItem.progress?.let { localCacheRepository.acceptServerProgress(itemId, it) }
+        return PendingPushOutcome.SERVER_KEPT
+      }
+
+      val listening = applyOrdering(serverItem)
+      if (listening.chapters.isEmpty()) return PendingPushOutcome.FAILED
+
+      val position = ChapterOrdering.fromCanonicalPosition(listening, local.currentTime)
+      val chapter = calculateChapterIndexAndPosition(listening, position)
+      val chapterId = listening.chapters.getOrNull(chapter.index)?.id ?: return PendingPushOutcome.FAILED
+
+      val session =
+        when (
+          val started =
+            channel.startPlayback(
+              bookId = itemId,
+              episodeId = chapterId,
+              supportedMimeTypes = supportedMimeTypes,
+              deviceId = deviceId,
+            )
+        ) {
+          is OperationResult.Success -> started.data
+          is OperationResult.Error -> return PendingPushOutcome.FAILED
+        }
+
+      return channel
+        .syncProgress(
+          sessionId = session.sessionId,
+          progress = PlaybackProgress(currentChapterTime = chapter.position, currentTotalTime = position),
+          timeListened = 0.0,
+        ).foldAsync(
+          onSuccess = {
+            localCacheRepository.markProgressSynced(itemId, local.lastUpdate)
+            PendingPushOutcome.PUSHED
+          },
+          onFailure = { PendingPushOutcome.FAILED },
+        )
     }
 
     /**

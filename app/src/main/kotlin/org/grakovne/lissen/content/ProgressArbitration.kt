@@ -23,3 +23,30 @@ internal fun chooseProgress(
     local.lastUpdate > server.lastUpdate -> local
     else -> server
   }
+
+internal enum class PendingPushAction {
+  PUSH,
+  ACCEPT_SERVER,
+}
+
+/** What happened to one pending position when the queue tried to send it. */
+enum class PendingPushOutcome {
+  PUSHED,
+  SERVER_KEPT,
+  FAILED,
+}
+
+/**
+ * For a pending local position about to be sent: push it, unless the server meanwhile recorded
+ * a more recent position (another device listened), which is then kept. Same rule as
+ * [chooseProgress] for a pending local copy.
+ */
+internal fun pendingPushAction(
+  local: MediaProgress,
+  server: MediaProgress?,
+): PendingPushAction =
+  when {
+    server == null -> PendingPushAction.PUSH
+    server.lastUpdate > local.lastUpdate -> PendingPushAction.ACCEPT_SERVER
+    else -> PendingPushAction.PUSH
+  }

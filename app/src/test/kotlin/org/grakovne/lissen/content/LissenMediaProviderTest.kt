@@ -758,7 +758,68 @@ class LissenMediaProviderTest {
 
         coVerify(exactly = 0) { localCacheRepository.markProgressSynced(any(), any()) }
       }
+  }
 
+  @Nested
+  inner class PushPendingProgress {
+    private val twoChapters =
+      detailedItem(chapters = listOf(chapter("c0", 0, 10.0), chapter("c1", 1, 10.0)))
+        .copy(libraryType = LibraryType.LIBRARY)
+
+    @BeforeEach
+    fun noCachedCopy() {
+      coEvery { localCacheRepository.fetchBook("book-1") } returns null
+    }
+
+    @Test
+    fun `a newer server position is kept instead of pushing the local one`() =
+      runBlocking {
+        val server = MediaProgress(currentTime = 18.0, isFinished = false, lastUpdate = 2_000L)
+        val local = MediaProgress(currentTime = 15.0, isFinished = false, lastUpdate = 1_000L, pendingSync = true)
+        coEvery { mediaChannel.fetchBook("book-1") } returns OperationResult.Success(twoChapters.copy(progress = server))
+
+        val outcome = provider.pushPendingProgress("book-1", local, "device", listOf("audio/mpeg"))
+
+        assertEquals(PendingPushOutcome.SERVER_KEPT, outcome)
+        coVerify { localCacheRepository.acceptServerProgress("book-1", server) }
+        coVerify(exactly = 0) { mediaChannel.startPlayback(any(), any(), any(), any()) }
+      }
+
+    @Test
+    fun `a local position is replayed on its chapter and marked synced`() =
+      runBlocking {
+        val server = MediaProgress(currentTime = 2.0, isFinished = false, lastUpdate = 1_000L)
+        val local = MediaProgress(currentTime = 15.0, isFinished = false, lastUpdate = 2_000L, pendingSync = true)
+        coEvery { mediaChannel.fetchBook("book-1") } returns OperationResult.Success(twoChapters.copy(progress = server))
+        coEvery { mediaChannel.startPlayback("book-1", "c1", any(), "device") } returns
+          OperationResult.Success(PlaybackSession(sessionId = "s1", itemId = "book-1", sessionSource = PlaybackSessionSource.REMOTE))
+        coEvery { mediaChannel.syncProgress(any(), any(), any()) } returns OperationResult.Success(Unit)
+
+        val outcome = provider.pushPendingProgress("book-1", local, "device", listOf("audio/mpeg"))
+
+        assertEquals(PendingPushOutcome.PUSHED, outcome)
+        coVerify {
+          mediaChannel.syncProgress("s1", PlaybackProgress(currentChapterTime = 5.0, currentTotalTime = 15.0), 0.0)
+        }
+        coVerify { localCacheRepository.markProgressSynced("book-1", 2_000L) }
+      }
+
+    @Test
+    fun `an unreachable server leaves the position pending`() =
+      runBlocking {
+        val local = MediaProgress(currentTime = 15.0, isFinished = false, lastUpdate = 2_000L, pendingSync = true)
+        coEvery { mediaChannel.fetchBook("book-1") } returns OperationResult.Error(OperationError.NetworkError)
+
+        val outcome = provider.pushPendingProgress("book-1", local, "device", listOf("audio/mpeg"))
+
+        assertEquals(PendingPushOutcome.FAILED, outcome)
+        coVerify(exactly = 0) { localCacheRepository.markProgressSynced(any(), any()) }
+        coVerify(exactly = 0) { localCacheRepository.acceptServerProgress(any(), any()) }
+      }
+  }
+
+  @Nested
+  inner class SyncProgressWithoutForceCache {
     @Test
     fun `syncs local cache when force cache disabled`() =
       runBlocking {
