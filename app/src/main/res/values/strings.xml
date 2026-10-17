@@ -39,7 +39,7 @@
     <string name="library_screen_preferences_menu_item">Preferences</string>
     <string name="login_screen_title">Connect to server</string>
     <string name="hint_server_url_input">Server URL</string>
-    <string name="login_screen_login_input">Login</string>
+    <string name="login_screen_login_input">Username</string>
     <string name="login_screen_show_password_hint">Show password</string>
     <string name="login_screen_hide_password_hint">Hide password</string>
     <string name="login_screen_password_input">Password</string>
@@ -343,6 +343,7 @@
     <string name="a11y_chapter_playing">Now playing</string>
     <string name="a11y_chapter_finished">Finished</string>
     <string name="a11y_play_chapter">Play</string>
+    <string name="login_in_progress">Connecting…</string>
     <plurals name="search_results_count">
         <item quantity="one">%d result</item>
         <item quantity="other">%d results</item>

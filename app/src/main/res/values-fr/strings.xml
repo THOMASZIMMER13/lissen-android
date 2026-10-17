@@ -5,7 +5,7 @@
     <string name="library_screen_preferences_menu_item">Préférences</string>
     <string name="login_screen_title">Se connecter au serveur</string>
     <string name="hint_server_url_input">Adresse URL du serveur</string>
-    <string name="login_screen_login_input">Se connecter</string>
+    <string name="login_screen_login_input">Nom d\'utilisateur</string>
     <string name="login_screen_show_password_hint">Afficher le mot de passe</string>
     <string name="login_screen_hide_password_hint">Masquer le mot de passe</string>
     <string name="login_screen_password_input">Mot de passe</string>
@@ -261,6 +261,7 @@
     <string name="a11y_chapter_playing">En cours de lecture</string>
     <string name="a11y_chapter_finished">Terminé</string>
     <string name="a11y_play_chapter">Lire</string>
+    <string name="login_in_progress">Connexion en cours…</string>
     <plurals name="search_results_count">
         <item quantity="one">%d résultat</item>
         <item quantity="other">%d résultats</item>

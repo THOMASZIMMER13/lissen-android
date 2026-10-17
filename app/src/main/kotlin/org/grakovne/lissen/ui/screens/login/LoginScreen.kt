@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -50,6 +51,10 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -253,6 +258,8 @@ fun LoginScreen(
             ) {
               Button(
                 onClick = { withNetworkPermission { viewModel.login() } },
+                // no second submission while a login is in flight
+                enabled = loginState !is LoginState.Loading,
                 modifier =
                   Modifier
                     .weight(1f)
@@ -304,53 +311,71 @@ fun LoginScreen(
               }
             }
 
+            val loading = loginState is LoginState.Loading
             val isEnabled = authMethods.contains(AuthMethod.O_AUTH)
-            val oAuthButtonText =
-              when {
-                isEnabled.not() -> ""
-                customOAuthLoginButton != null -> customOAuthLoginButton
-                else -> stringResource(R.string.login_screen_open_id_button)
-              }
 
-            TextButton(
-              onClick = { withNetworkPermission { viewModel.startOAuth() } },
-              enabled = isEnabled,
-              colors = ButtonDefaults.textButtonColors(contentColor = colorScheme.onSurface),
-              modifier =
-                Modifier
-                  .fillMaxWidth()
-                  .padding(top = 12.dp),
-            ) {
-              Text(
-                text = oAuthButtonText ?: stringResource(R.string.login_screen_open_id_button),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style =
-                  typography.bodyMedium.copy(
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 0.6.sp,
-                    color =
-                      if (isEnabled) {
-                        colorScheme.primary
-                      } else {
-                        colorScheme.onSurface.copy(
-                          alpha = 0f,
-                        )
-                      },
-                  ),
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-              )
+            // Only composed when the server offers OpenID: a disabled button with an invisible
+            // label used to be a nameless "Button, disabled" stop for TalkBack.
+            if (isEnabled) {
+              TextButton(
+                onClick = { withNetworkPermission { viewModel.startOAuth() } },
+                enabled = loading.not(),
+                colors = ButtonDefaults.textButtonColors(contentColor = colorScheme.onSurface),
+                modifier =
+                  Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp),
+              ) {
+                Text(
+                  text = customOAuthLoginButton ?: stringResource(R.string.login_screen_open_id_button),
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                  style =
+                    typography.bodyMedium.copy(
+                      fontSize = 16.sp,
+                      fontWeight = FontWeight.Medium,
+                      letterSpacing = 0.6.sp,
+                      color = colorScheme.primary,
+                    ),
+                  textAlign = TextAlign.Center,
+                  modifier = Modifier.fillMaxWidth(),
+                )
+              }
+            } else {
+              // keeps the layout height of the button it replaces
+              Spacer(modifier = Modifier.height(52.dp))
             }
 
-            CircularProgressIndicator(
-              color = colorScheme.primary,
-              strokeWidth = 4.dp,
+            // The spinner is only composed while connecting, and hidden from TalkBack: the
+            // status text below speaks for it. It used to be always present, only made
+            // invisible, which left a permanent ghost stop.
+            Box(
               modifier =
                 Modifier
                   .padding(vertical = 20.dp)
-                  .alpha(if (loginState !is LoginState.Idle) 1f else 0f),
+                  .size(40.dp),
+              contentAlignment = Alignment.Center,
+            ) {
+              if (loading) {
+                CircularProgressIndicator(
+                  color = colorScheme.primary,
+                  strokeWidth = 4.dp,
+                  modifier = Modifier.clearAndSetSemantics {},
+                )
+              }
+            }
+
+            // Always composed (empty when idle, so TalkBack skips it) so that the polite live
+            // region reliably announces "Connecting…" as soon as a login starts.
+            Text(
+              text = if (loading) stringResource(R.string.login_in_progress) else "",
+              style = typography.bodyMedium,
+              color = colorScheme.onBackground,
+              textAlign = TextAlign.Center,
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .semantics { liveRegion = LiveRegionMode.Polite },
             )
           }
         }
