@@ -105,7 +105,6 @@ class SettingsViewModelTest {
     every { playback.getSleepTimerSettings() } returns SleepTimerSettings.Default
     every { playback.getEqualizer() } returns EqualizerSettings.Default
     coEvery { equalizerBandProvider.getCapabilities() } returns EqualizerCapabilities.Unavailable
-    every { diagnostics.getAcraEnabled() } returns true
     every { connection.getSslBypass() } returns false
     every { playback.getSoftwareCodecsEnabled() } returns false
     every { diagnostics.isActivityLoggingEnabled() } returns true
@@ -422,21 +421,6 @@ class SettingsViewModelTest {
     fun `preferPlaybackVolumeBoost saves to preferences`() {
       viewModel.preferPlaybackVolumeBoost(6)
       verify { playback.savePlaybackVolumeBoost(6) }
-    }
-  }
-
-  @Nested
-  inner class CrashReporting {
-    @Test
-    fun `preferCrashReporting updates StateFlow`() {
-      viewModel.preferCrashReporting(false)
-      assertFalse(viewModel.crashReporting.value == true)
-    }
-
-    @Test
-    fun `preferCrashReporting saves to preferences`() {
-      viewModel.preferCrashReporting(true)
-      verify { diagnostics.saveAcraEnabled(true) }
     }
   }
 

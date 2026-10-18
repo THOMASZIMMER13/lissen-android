@@ -141,9 +141,6 @@ class SettingsViewModel
     private val _sleepTimerFadeSeconds = MutableStateFlow(playback.getSleepTimerSettings().fadeSeconds)
     val sleepTimerFadeSeconds: StateFlow<Int> = _sleepTimerFadeSeconds.asStateFlow()
 
-    private val _crashReporting = MutableStateFlow(diagnostics.getAcraEnabled())
-    val crashReporting: StateFlow<Boolean> = _crashReporting.asStateFlow()
-
     private val _bypassSsl = MutableStateFlow(connection.getSslBypass())
     val bypassSsl: StateFlow<Boolean> = _bypassSsl.asStateFlow()
 
@@ -209,12 +206,6 @@ class SettingsViewModel
       Timber.d("User action: saveDefaultTimerOption option=$option")
       _defaultTimerOption.value = option
       playback.saveDefaultTimerOption(option)
-    }
-
-    fun preferCrashReporting(value: Boolean) {
-      Timber.d("User action: preferCrashReporting $value")
-      _crashReporting.value = value
-      diagnostics.saveAcraEnabled(value)
     }
 
     fun preferBypassSsl(value: Boolean) {

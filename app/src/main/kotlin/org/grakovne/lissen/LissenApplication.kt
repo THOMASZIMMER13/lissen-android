@@ -20,9 +20,9 @@ class LissenApplication : Application() {
   @Inject
   lateinit var preferences: DiagnosticsPreferences
 
-  // Crash reporting (ACRA) is intentionally not initialised in this fork: the upstream
-  // configuration sends reports to the original author's server, which must not receive
-  // crashes from this build. Without initialisation, ACRA.errorReporter is a no-op stub.
+  // No crash reporting in this fork: the upstream ACRA setup sent reports to the original
+  // author's server, so the library has been removed altogether. Diagnostics stay local, in
+  // the activity log the user can export.
 
   override fun onCreate() {
     super.onCreate()

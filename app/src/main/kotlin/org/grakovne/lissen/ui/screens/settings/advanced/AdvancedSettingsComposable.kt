@@ -52,7 +52,6 @@ fun AdvancedSettingsComposable(
   val cachingModelView: CachingModelView = hiltViewModel()
   val viewModel: SettingsViewModel = hiltViewModel()
 
-  val crashReporting by viewModel.crashReporting.collectAsState()
   val activityLoggingEnabled by viewModel.activityLoggingEnabled.collectAsState()
   val activityLoggingEnabledOnStart = viewModel.activityLoggingEnabledOnStart
 
@@ -86,12 +85,6 @@ fun AdvancedSettingsComposable(
               .verticalScroll(rememberScrollState()),
           horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-          SettingsToggleItem(
-            title = stringResource(R.string.settings_screen_crash_report_title),
-            description = stringResource(R.string.settings_screen_crash_report_description),
-            initialState = crashReporting,
-          ) { viewModel.preferCrashReporting(it) }
-
           SettingsToggleItem(
             title = stringResource(R.string.settings_screen_activity_logging_title),
             description = stringResource(R.string.settings_screen_activity_logging_description),

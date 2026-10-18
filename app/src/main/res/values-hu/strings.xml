@@ -52,7 +52,6 @@
         <item quantity="one">%d perc</item>
         <item quantity="other">%d perc</item>
     </plurals>
-    <string name="app_crach_toast">Elnézést kérünk az alkalmazás összeomlásáért\nA naplókat elküldtük kivizsgálásra</string>
     <string name="timer_option_disable_timer">Időzítő kikapcsolása</string>
     <string name="timer_title">Elalvás időzítő</string>
     <string name="player_screen_timer_navigation">Időzítő</string>
@@ -127,8 +126,6 @@
     <string name="playing_item_details_time_remaining">Hátralevő idő</string>
     <string name="settings_screen_advanced_preferences_title">Speciális</string>
     <string name="settings_screen_advanced_preferences_description">Diagnosztika, naplók és egyéb beállítások</string>
-    <string name="settings_screen_crash_report_title">Összeomlási jelentések</string>
-    <string name="settings_screen_crash_report_description">Jelentések küldése, ha az alkalmazás összeomlik</string>
     <string name="player_screen_chapter_list_navigation_podcast">Epizódok</string>
     <string name="player_screen_chapter_list_navigation_items">Elemek</string>
     <string name="downloads_menu_download_option_disable">Kikapcsolva</string>

@@ -82,7 +82,6 @@
     <string name="the_offline_library_is_empty">No saved books yet</string>
     <string name="audiobookshelf_server_is_required">Audiobookshelf server is required</string>
     <string name="no_internet_connection">No internet connection</string>
-    <string name="app_crach_toast">Sorry for the application crash\nLogs have been sent for analysis</string>
     <string name="playback_speed_title">Playback speed</string>
     <string name="color_scheme_follow_system">System</string>
     <string name="color_scheme_light">Light</string>
@@ -219,8 +218,6 @@
     <string name="appearance_preferences_description">Color scheme, sorting, and theme</string>
     <string name="settings_screen_advanced_preferences_title">Advanced</string>
     <string name="settings_screen_advanced_preferences_description">Diagnostics, logging, and other options</string>
-    <string name="settings_screen_crash_report_title">Crash reporting</string>
-    <string name="settings_screen_crash_report_description">Send reports if the app crashes</string>
     <string name="settings_screen_software_codecs_enabled_title">Force software decoding</string>
     <string name="settings_screen_software_codecs_enabled_description">Use software codecs for audio playback</string>
     <string name="settings_screen_audio_focus_loss_policy_title">Playback on notification</string>

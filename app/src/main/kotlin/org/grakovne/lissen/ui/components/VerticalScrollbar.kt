@@ -45,7 +45,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.collect
-import org.acra.ACRA
 import timber.log.Timber
 
 fun Modifier.withScrollbar(
@@ -87,8 +86,7 @@ fun Modifier.withScrollbar(
           color = color,
         )
       } catch (ex: Exception) {
-        Timber.w("Unable to apply scrollbar due to ${ex.message}")
-        ACRA.errorReporter.handleSilentException(ex)
+        Timber.w(ex, "Unable to apply scrollbar")
       }
     }
   }
@@ -132,8 +130,7 @@ fun Modifier.withScrollbar(
           color = color,
         )
       } catch (ex: Exception) {
-        Timber.w("Unable to apply scrollbar due to ${ex.message}")
-        ACRA.errorReporter.handleSilentException(ex)
+        Timber.w(ex, "Unable to apply scrollbar")
       }
     }
   }

@@ -30,7 +30,6 @@
     <string name="the_offline_library_is_empty">저장된 책이 없습니다</string>
     <string name="audiobookshelf_server_is_required">Audiobookshelf 서버가 필요합니다</string>
     <string name="no_internet_connection">인터넷 연결이 없습니다</string>
-    <string name="app_crach_toast">애플리케이션 오류가 발생했습니다\n관련 로그가 전달되었습니다</string>
     <string name="playback_speed_title">재생 속도</string>
     <string name="color_scheme_follow_system">시스템</string>
     <string name="color_scheme_light">라이트</string>
@@ -133,8 +132,6 @@
     <string name="playing_item_details_time_remaining">남은 시간</string>
     <string name="settings_screen_advanced_preferences_title">고급</string>
     <string name="settings_screen_advanced_preferences_description">진단, 로그 및 기타 옵션</string>
-    <string name="settings_screen_crash_report_title">오류 보고</string>
-    <string name="settings_screen_crash_report_description">앱이 충돌하면 보고서 보내기</string>
     <string name="settings_download_automatically_title">자동 다운로드</string>
     <string name="download_settings_title">다운로드</string>
     <string name="download_settings_description">다운로드 및 콘텐츠 관리</string>

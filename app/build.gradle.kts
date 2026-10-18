@@ -223,10 +223,6 @@ dependencies {
   implementation(libs.androidx.glance.appwidget)
   implementation(libs.androidx.glance.material3)
   
-  implementation(libs.acra.core)
-  implementation(libs.acra.http)
-  implementation(libs.acra.toast)
-  
   implementation(libs.androidx.room.runtime)
   implementation(libs.androidx.room.ktx)
   

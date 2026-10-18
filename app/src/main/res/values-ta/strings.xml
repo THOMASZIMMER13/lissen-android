@@ -33,7 +33,6 @@
     <string name="the_offline_library_is_empty">சேமித்த புத்தகங்கள் இதுவரை இல்லை</string>
     <string name="audiobookshelf_server_is_required">ஆடியோபுக்செல்ஃப் சேவையகம் தேவை</string>
     <string name="no_internet_connection">இணைய இணைப்பு இல்லை</string>
-    <string name="app_crach_toast">விண்ணப்ப விபத்துக்கு மன்னிக்கவும்\n பதிவுகள் பகுப்பாய்விற்கு அனுப்பப்பட்டுள்ளன</string>
     <string name="playback_speed_title">பின்னணி விரைவு</string>
     <string name="color_scheme_follow_system">மண்டலம்</string>
     <string name="color_scheme_light">ஒளி</string>
@@ -137,8 +136,6 @@
     <string name="playing_item_details_time_remaining">மீதமுள்ள நேரம்</string>
     <string name="settings_screen_advanced_preferences_title">மேம்பட்டது</string>
     <string name="settings_screen_advanced_preferences_description">கண்டறிதல், பதிவுகள் மற்றும் பிற விருப்பங்கள்</string>
-    <string name="settings_screen_crash_report_title">செயலிழப்பு அறிக்கை</string>
-    <string name="settings_screen_crash_report_description">பயன்பாடு செயலிழந்தால் அறிக்கைகளை அனுப்பவும்</string>
     <string name="settings_screen_software_codecs_enabled_title">மென்பொருள் டிகோடிங்கை கட்டாயப்படுத்தவும்</string>
     <string name="settings_screen_software_codecs_enabled_description">ஆடியோ பிளேபேக்கிற்கு மென்பொருள் கோடெக்குகளைப் பயன்படுத்தவும்</string>
     <string name="settings_download_automatically_title">தானாக பதிவிறக்கவும்</string>

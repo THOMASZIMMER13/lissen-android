@@ -24,7 +24,6 @@
     <string name="the_library_is_empty">Die Bibliothek ist leer</string>
     <string name="audiobookshelf_server_is_required">Audiobookshelf Server ist notwendig</string>
     <string name="no_internet_connection">Keine Internetverbindung</string>
-    <string name="app_crach_toast">Entschuldigung für den Absturz der Anwendung\nDie Protokolle wurden zur Analyse gesendet</string>
     <string name="settings_screen_color_scheme_title">Farbschema</string>
     <string name="library_search_hint">Suche nach Titel, Autor oder Serie</string>
     <string name="player_screen_title">Aktuelle Wiedergabe</string>
@@ -130,8 +129,6 @@
     <string name="playing_item_details_time_remaining">Zeit verbleibend</string>
     <string name="settings_screen_advanced_preferences_title">Erweitert</string>
     <string name="settings_screen_advanced_preferences_description">Diagnose, Protokolle und weitere Optionen</string>
-    <string name="settings_screen_crash_report_title">Absturzberichte</string>
-    <string name="settings_screen_crash_report_description">Sende Bericht wenn die App abstürzt</string>
     <string name="settings_download_automatically_title">Automatisch herunterladen</string>
     <string name="download_settings_title">Downloads</string>
     <string name="download_settings_description">Downloads und Inhaltsverwaltung</string>

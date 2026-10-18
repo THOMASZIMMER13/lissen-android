@@ -28,7 +28,6 @@
     <string name="login_error_username_is_missing">Gebruikersnaam ontbreekt</string>
     <string name="library_screen_preferences_menu_item">Voorkeuren</string>
     <string name="no_internet_connection">Geen internetverbinding</string>
-    <string name="app_crach_toast">Excuses voor de crash van de applicatie\nLogboeken zijn verzonden voor analyse</string>
     <string name="downloads_menu_download_option_entire_book">Hele boek</string>
     <string name="player_screen_timer_navigation">Timer</string>
     <string name="show_downloaded_content_only">Alleen gedownload</string>
@@ -152,8 +151,6 @@
     <string name="settings_screen_default_sleep_timer_title">Standaard slaaptimer tijdens het afspelen</string>
     <string name="volume_boost_disabled">Uitgeschakeld</string>
     <string name="volume_boost_title">Verhoogd volume</string>
-    <string name="settings_screen_crash_report_title">Foutmeldingen</string>
-    <string name="settings_screen_crash_report_description">Stuur een melding als de app vastloopt</string>
     <string name="settings_screen_software_codecs_enabled_title">Softwarematige decodering afdwingen</string>
     <string name="settings_screen_software_codecs_enabled_description">Gebruik softwarecodecs voor het afspelen van audio</string>
     <string name="settings_screen_audio_focus_loss_policy_title">Afspelen bij melding</string>

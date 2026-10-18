@@ -220,8 +220,7 @@ class SettingsBackupManagerTest {
     }
 
     @Test
-    fun `maps crash reporting, activity logging, force cache, bypass ssl and user agent`() {
-      every { sharedPreferences.getBoolean("acra.enable", true) } returns false
+    fun `maps activity logging, force cache, bypass ssl and user agent`() {
       every { sharedPreferences.getBoolean("activity_logging_enabled", true) } returns false
       every { sharedPreferences.getBoolean("cache_force_enabled", false) } returns true
       every { sharedPreferences.getBoolean("bypass_ssl", false) } returns true
@@ -229,7 +228,6 @@ class SettingsBackupManagerTest {
 
       val backup = preferences.exportSettings()
 
-      assertFalse(backup.crashReportingEnabled == true)
       assertFalse(backup.activityLoggingEnabled == true)
       assertTrue(backup.forceCacheEnabled == true)
       assertTrue(backup.bypassSsl == true)
@@ -336,7 +334,6 @@ class SettingsBackupManagerTest {
           hideCompleted = true,
           autoDownloadDelayed = true,
           downloadChaptersCount = 12,
-          crashReportingEnabled = false,
           activityLoggingEnabled = false,
           userAgent = "CustomAgent/2.0",
         ),
@@ -349,7 +346,6 @@ class SettingsBackupManagerTest {
       verify { editor.putBoolean("hide_completed", true) }
       verify { editor.putBoolean("auto_download_delayed", true) }
       verify { editor.putInt("download_chapters_count", 12) }
-      verify { editor.putBoolean("acra.enable", false) }
       verify { editor.putBoolean("activity_logging_enabled", false) }
       verify { editor.putString("user_agent", "CustomAgent/2.0") }
     }

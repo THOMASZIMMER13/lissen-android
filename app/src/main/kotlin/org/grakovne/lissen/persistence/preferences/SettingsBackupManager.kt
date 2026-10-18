@@ -49,7 +49,6 @@ class SettingsBackupManager
         defaultSleepTimerType = timerDto?.type,
         defaultSleepTimerMinutes = timerDto?.minutes,
         sleepTimerSettings = playback.getSleepTimerSettings(),
-        crashReportingEnabled = diagnostics.getAcraEnabled(),
         activityLoggingEnabled = diagnostics.isActivityLoggingEnabled(),
         forceCacheEnabled = library.isForceCache(),
         bypassSsl = connection.getSslBypass(),
@@ -107,7 +106,6 @@ class SettingsBackupManager
 
       backup.sleepTimerSettings?.let { playback.saveSleepTimerSettings(it) }
 
-      backup.crashReportingEnabled?.let { diagnostics.saveAcraEnabled(it) }
       backup.activityLoggingEnabled?.let { diagnostics.saveActivityLoggingEnabled(it) }
 
       backup.forceCacheEnabled?.let {
