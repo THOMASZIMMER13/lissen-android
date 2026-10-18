@@ -187,6 +187,10 @@ interface CachedBookDao {
   @Query("SELECT COUNT(*) > 0 FROM detailed_books WHERE id = :bookId")
   fun isBookCached(bookId: String): Flow<Boolean>
 
+  /** Every downloaded book, in one query a whole list can share instead of one per row. */
+  @Query("SELECT id FROM detailed_books")
+  fun fetchCachedBookIds(): Flow<List<String>>
+
   @Transaction
   @Query(
     """

@@ -4,6 +4,8 @@ import android.net.Uri
 import androidx.core.net.toUri
 import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.sqlite.db.SupportSQLiteQuery
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import org.grakovne.lissen.common.LibraryOrderingDirection
 import org.grakovne.lissen.common.LibraryOrderingOption
 import org.grakovne.lissen.common.mergeAuthorNames
@@ -85,6 +87,8 @@ class CachedBookRepository
     }
 
     fun provideCacheState(bookId: String) = bookDao.isBookCached(bookId)
+
+    fun provideCachedBookIds(): Flow<Set<String>> = bookDao.fetchCachedBookIds().map { it.toSet() }
 
     fun provideCacheState(
       bookId: String,

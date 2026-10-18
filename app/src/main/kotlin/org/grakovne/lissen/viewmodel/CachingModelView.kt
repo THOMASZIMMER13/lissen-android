@@ -11,8 +11,13 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.grakovne.lissen.R
@@ -62,7 +67,7 @@ class CachingModelView
     private val _allCachedItems = MutableStateFlow<List<DetailedItem>>(emptyList())
     val allCachedItems: StateFlow<List<DetailedItem>> = _allCachedItems.asStateFlow()
 
-    private val _bookCachingProgress = mutableMapOf<String, MutableStateFlow<CacheState>>()
+    private val _activeProgress = MutableStateFlow<Map<String, CacheState>>(emptyMap())
 
     // Books currently downloading, with their live progress, shown at the top of the Downloads tab.
     private val _activeDownloads = MutableStateFlow<List<DownloadingItem>>(emptyList())
@@ -92,11 +97,15 @@ class CachingModelView
     init {
       viewModelScope.launch {
         contentCachingProgress.statusFlow.collect { (itemId, progress) ->
-          val flow =
-            _bookCachingProgress.getOrPut(itemId) {
-              MutableStateFlow(progress)
+          // Only downloads in progress are kept: the screens only ever check for Caching (the
+          // "downloaded" mark comes from Room), so a finished, idle or failed item is dropped
+          // and the map never outgrows the downloads actually running.
+          _activeProgress.update { active ->
+            when (progress.status) {
+              is CacheStatus.Caching -> active + (itemId to progress)
+              else -> active - itemId
             }
-          flow.value = progress
+          }
           updateActiveDownloads(itemId, progress)
         }
       }
@@ -155,9 +164,20 @@ class CachingModelView
       viewModelScope.launch { downloadStarter.start(mediaItem, currentPosition, option) }
     }
 
-    fun getProgress(bookId: String) =
-      _bookCachingProgress
-        .getOrPut(bookId) { MutableStateFlow(CacheState(CacheStatus.Idle)) }
+    /**
+     * The download state of one book, derived from the downloads in progress: reading it no
+     * longer creates an entry, so displaying a long list does not grow anything.
+     */
+    fun getProgress(bookId: String): Flow<CacheState> =
+      _activeProgress
+        .map { it[bookId] ?: IDLE }
+        .distinctUntilChanged()
+
+    /** Every downloaded book: one Room query shared by a whole list, read with `id in`. */
+    val cachedBookIds: StateFlow<Set<String>> =
+      contentCachingManager
+        .provideCachedBookIds()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptySet())
 
     suspend fun dropCache(bookId: String) {
       Timber.d("User action: dropCache $bookId")
@@ -278,6 +298,11 @@ class CachingModelView
     companion object {
       private const val PAGE_SIZE = 20
       private const val ALL_ITEMS_PAGE_SIZE = 100
+
+      // keeps the shared query alive across a quick screen change or rotation
+      private const val STOP_TIMEOUT_MS = 5_000L
+
+      private val IDLE = CacheState(CacheStatus.Idle)
     }
   }
 

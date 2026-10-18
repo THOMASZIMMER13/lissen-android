@@ -9,6 +9,8 @@ import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.job
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -57,6 +59,7 @@ class CachingModelViewTest {
   private val announcements = mockk<AnnouncementBus>(relaxed = true)
 
   private val statusFlow = MutableSharedFlow<Pair<String, CacheState>>(replay = 1)
+  private val cachedIds = MutableStateFlow<Set<String>>(emptySet())
 
   private lateinit var viewModel: CachingModelView
 
@@ -64,6 +67,7 @@ class CachingModelViewTest {
   fun setup() {
     Dispatchers.setMain(testDispatcher)
     every { contentCachingProgress.statusFlow } returns statusFlow
+    every { contentCachingManager.provideCachedBookIds() } returns cachedIds
     every { libraryPreferences.forceCacheFlow } returns flowOf(false)
     // A download in progress resolves its title through fetchBook; a relaxed mock would return
     // an object of the wrong generic type, so answer explicitly (the item id is used as title).
@@ -101,28 +105,54 @@ class CachingModelViewTest {
   @Nested
   inner class CacheProgress {
     @Test
-    fun `getProgress returns Idle for unknown book`() {
-      val progress = viewModel.getProgress("unknown-book")
-      assertEquals(CacheStatus.Idle, progress.value.status)
-    }
-
-    @Test
-    fun `getProgress returns same flow for same book id`() {
-      val first = viewModel.getProgress("book-1")
-      val second = viewModel.getProgress("book-1")
-      assertTrue(first === second)
-    }
+    fun `getProgress is Idle for a book that is not downloading`() =
+      runTest(testDispatcher) {
+        assertEquals(CacheStatus.Idle, viewModel.getProgress("unknown-book").first().status)
+      }
 
     @Test
     fun `progress updates from contentCachingProgress`() =
       runTest(testDispatcher) {
-        val state = CacheState(CacheStatus.Caching, 0.5)
+        statusFlow.emit("book-1" to CacheState(CacheStatus.Caching, 0.5))
 
-        statusFlow.emit("book-1" to state)
+        val progress = viewModel.getProgress("book-1").first()
+        assertEquals(CacheStatus.Caching, progress.status)
+        assertEquals(0.5, progress.progress)
+      }
 
-        val progress = viewModel.getProgress("book-1")
-        assertEquals(CacheStatus.Caching, progress.value.status)
-        assertEquals(0.5, progress.value.progress)
+    @Test
+    fun `a finished or failed download is dropped and reads Idle again`() =
+      runTest(testDispatcher) {
+        statusFlow.emit("book-1" to CacheState(CacheStatus.Caching, 0.5))
+        statusFlow.emit("book-2" to CacheState(CacheStatus.Caching, 0.2))
+
+        statusFlow.emit("book-1" to CacheState(CacheStatus.Completed))
+        statusFlow.emit("book-2" to CacheState(CacheStatus.Error))
+
+        assertEquals(CacheStatus.Idle, viewModel.getProgress("book-1").first().status)
+        assertEquals(CacheStatus.Idle, viewModel.getProgress("book-2").first().status)
+      }
+
+    @Test
+    fun `reading the state of a book does not start tracking it`() =
+      runTest(testDispatcher) {
+        repeat(100) { viewModel.getProgress("book-$it").first() }
+
+        // a later download of one of them is still seen: nothing was cached for the reads
+        statusFlow.emit("book-7" to CacheState(CacheStatus.Caching, 0.3))
+        assertEquals(CacheStatus.Caching, viewModel.getProgress("book-7").first().status)
+      }
+  }
+
+  @Nested
+  inner class CachedBookIds {
+    @Test
+    fun `the downloaded books come from one shared query`() =
+      runTest(testDispatcher) {
+        cachedIds.value = setOf("book-1", "book-2")
+
+        assertEquals(setOf("book-1", "book-2"), viewModel.cachedBookIds.first { it.isNotEmpty() })
+        verify(exactly = 1) { contentCachingManager.provideCachedBookIds() }
       }
   }
 

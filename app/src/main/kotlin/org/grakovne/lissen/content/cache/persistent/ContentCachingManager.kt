@@ -154,6 +154,9 @@ class ContentCachingManager
 
     fun hasMetadataCached(mediaItemId: String) = bookRepository.provideCacheState(mediaItemId)
 
+    /** The ids of every downloaded book, as one flow for a whole list. */
+    fun provideCachedBookIds() = bookRepository.provideCachedBookIds()
+
     fun hasMetadataCached(
       mediaItemId: String,
       chapterId: String,

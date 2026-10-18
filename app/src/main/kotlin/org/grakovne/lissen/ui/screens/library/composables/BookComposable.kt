@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.ImageLoader
 import coil3.request.ImageRequest
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import org.grakovne.lissen.R
@@ -67,12 +66,14 @@ fun BookComposable(
 
   // When a CachingModelView is supplied, the download action and the spoken state follow the
   // book's real download state (Room-backed flow + live progress), as on the Home screen.
-  val isDownloaded by remember(book.id, cachingModelView) {
-    cachingModelView?.provideCacheState(book.id) ?: flowOf(false)
-  }.collectAsStateWithLifecycle(initialValue = false)
+  // one shared query for every row (instead of one Room query per book)
+  val cachedBookIds by remember(cachingModelView) {
+    cachingModelView?.cachedBookIds ?: flowOf(emptySet())
+  }.collectAsStateWithLifecycle(initialValue = emptySet())
+  val isDownloaded = book.id in cachedBookIds
   val cacheState by remember(book.id, cachingModelView) {
-    cachingModelView?.getProgress(book.id) ?: MutableStateFlow(CacheState(CacheStatus.Idle))
-  }.collectAsStateWithLifecycle()
+    cachingModelView?.getProgress(book.id) ?: flowOf(CacheState(CacheStatus.Idle))
+  }.collectAsStateWithLifecycle(initialValue = CacheState(CacheStatus.Idle))
   val downloadingPercent =
     if (cacheState.status is CacheStatus.Caching) {
       (cacheState.progress.coerceIn(0.0, 1.0) * 100).toInt()

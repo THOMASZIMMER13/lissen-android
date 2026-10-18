@@ -61,7 +61,8 @@ fun NavigationBarComposable(
   modifier: Modifier = Modifier,
   libraryType: LibraryType,
 ) {
-  val cacheProgress: CacheState by contentCachingModelView.getProgress(book.id).collectAsStateWithLifecycle()
+  val cacheProgress: CacheState by remember(book.id) { contentCachingModelView.getProgress(book.id) }
+    .collectAsStateWithLifecycle(initialValue = CacheState(CacheStatus.Idle))
   val timerOption by playerViewModel.timerOption.collectAsStateWithLifecycle()
   val timerRemaining by playerViewModel.timerRemaining.collectAsStateWithLifecycle()
   val playbackSpeed by playerViewModel.playbackSpeed.collectAsStateWithLifecycle()

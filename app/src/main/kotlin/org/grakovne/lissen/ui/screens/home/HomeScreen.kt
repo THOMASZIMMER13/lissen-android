@@ -42,6 +42,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import org.grakovne.lissen.R
+import org.grakovne.lissen.content.cache.persistent.CacheState
 import org.grakovne.lissen.domain.CacheStatus
 import org.grakovne.lissen.ui.navigation.AppNavigationService
 import org.grakovne.lissen.viewmodel.CachingModelView
@@ -247,8 +248,11 @@ private fun HomeBookRow(
   // Same reactive sources as the player: the Room-backed flow re-emits whenever the book is
   // added to or removed from the local cache, and the progress flow tracks an ongoing download,
   // so the row's actions and spoken state follow the download without a manual refresh.
-  val isDownloaded by remember(bookId) { cachingModelView.provideCacheState(bookId) }.collectAsStateWithLifecycle(initialValue = false)
-  val cacheState by remember(bookId) { cachingModelView.getProgress(bookId) }.collectAsStateWithLifecycle()
+  // one shared query for every row (instead of one Room query per book)
+  val cachedBookIds by cachingModelView.cachedBookIds.collectAsStateWithLifecycle()
+  val isDownloaded = bookId in cachedBookIds
+  val cacheState by remember(bookId) { cachingModelView.getProgress(bookId) }
+    .collectAsStateWithLifecycle(initialValue = CacheState(CacheStatus.Idle))
   val downloadingPercent =
     if (cacheState.status is CacheStatus.Caching) {
       (cacheState.progress.coerceIn(0.0, 1.0) * 100).toInt()
