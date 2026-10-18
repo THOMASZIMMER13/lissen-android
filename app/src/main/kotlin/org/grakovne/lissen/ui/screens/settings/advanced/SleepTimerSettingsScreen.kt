@@ -46,6 +46,7 @@ import org.grakovne.lissen.ui.components.slider.CommonSlider
 import org.grakovne.lissen.ui.screens.settings.composable.DefaultTimerSettingsComposable
 import org.grakovne.lissen.ui.screens.settings.composable.SettingsToggleItem
 import org.grakovne.lissen.ui.screens.settings.composable.SettingsTopAppBar
+import org.grakovne.lissen.ui.screens.settings.composable.settingsItem
 import org.grakovne.lissen.viewmodel.SettingsViewModel
 import kotlin.math.roundToInt
 
@@ -128,7 +129,7 @@ private fun FadeDurationRowComposable(
         .fillMaxWidth()
         .let {
           when (enabled) {
-            true -> it.clickable { onClicked() }
+            true -> it.settingsItem(onClickLabel = stringResource(R.string.a11y_action_change)) { onClicked() }
             false -> it
           }
         }.padding(horizontal = 24.dp, vertical = 12.dp),

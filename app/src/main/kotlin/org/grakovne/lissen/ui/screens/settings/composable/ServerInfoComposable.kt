@@ -57,7 +57,7 @@ fun ServerInfoComposable(
     modifier =
       Modifier
         .fillMaxWidth()
-        .clickable { connectionInfoExpanded = true }
+        .settingsItem(onClickLabel = stringResource(R.string.a11y_action_open)) { connectionInfoExpanded = true }
         .padding(start = 24.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {

@@ -51,6 +51,7 @@ import org.grakovne.lissen.common.withHaptic
 import org.grakovne.lissen.ui.components.LissenModalBottomSheet
 import org.grakovne.lissen.ui.components.slider.SeekTimeSlider
 import org.grakovne.lissen.ui.screens.settings.composable.SettingsTopAppBar
+import org.grakovne.lissen.ui.screens.settings.composable.settingsItem
 import org.grakovne.lissen.viewmodel.SettingsViewModel
 
 @Composable
@@ -212,7 +213,7 @@ private fun SeekTimeRowComposable(
     modifier =
       Modifier
         .fillMaxWidth()
-        .clickable { onClicked() }
+        .settingsItem(onClickLabel = stringResource(R.string.a11y_action_change)) { onClicked() }
         .padding(horizontal = 24.dp, vertical = 12.dp),
   ) {
     Column(modifier = Modifier.weight(1f)) {

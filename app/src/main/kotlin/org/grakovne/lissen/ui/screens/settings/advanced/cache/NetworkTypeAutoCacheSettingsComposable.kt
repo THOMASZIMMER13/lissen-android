@@ -24,6 +24,7 @@ import org.grakovne.lissen.R
 import org.grakovne.lissen.common.NetworkTypeAutoCache
 import org.grakovne.lissen.ui.screens.settings.composable.CommonSettingsItem
 import org.grakovne.lissen.ui.screens.settings.composable.CommonSettingsItemComposable
+import org.grakovne.lissen.ui.screens.settings.composable.settingsItem
 import org.grakovne.lissen.viewmodel.SettingsViewModel
 
 @Composable
@@ -39,7 +40,7 @@ fun NetworkTypeAutoCacheSettingsComposable(
     modifier =
       Modifier
         .fillMaxWidth()
-        .clickable(enabled = enabled) { networkTypeExpanded = true }
+        .settingsItem(onClickLabel = stringResource(R.string.a11y_action_change), enabled = enabled) { networkTypeExpanded = true }
         .padding(horizontal = 24.dp, vertical = 12.dp),
   ) {
     Column(

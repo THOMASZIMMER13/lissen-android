@@ -47,6 +47,7 @@ import org.grakovne.lissen.ui.screens.settings.composable.DisconnectServerCompos
 import org.grakovne.lissen.ui.screens.settings.composable.ServerInfoComposable
 import org.grakovne.lissen.ui.screens.settings.composable.SettingsToggleItem
 import org.grakovne.lissen.ui.screens.settings.composable.SettingsTopAppBar
+import org.grakovne.lissen.ui.screens.settings.composable.settingsItem
 import org.grakovne.lissen.viewmodel.SettingsViewModel
 
 @Composable
@@ -184,7 +185,7 @@ private fun UserAgentBottomSheet(
           modifier =
             Modifier
               .fillMaxWidth()
-              .clickable {
+              .settingsItem(onClickLabel = null) {
                 text = defaultValue
                 onRestoreDefault()
               }.padding(vertical = 16.dp),

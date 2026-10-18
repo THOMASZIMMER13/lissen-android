@@ -29,6 +29,7 @@ import org.grakovne.lissen.domain.StoragePath
 import org.grakovne.lissen.ui.screens.settings.composable.CommonSettingsItem
 import org.grakovne.lissen.ui.screens.settings.composable.CommonSettingsItemComposable
 import org.grakovne.lissen.ui.screens.settings.composable.ConfirmationBottomSheetComposable
+import org.grakovne.lissen.ui.screens.settings.composable.settingsItem
 import org.grakovne.lissen.viewmodel.SettingsViewModel
 
 @Composable
@@ -67,7 +68,7 @@ fun DownloadStorageSettingsComposable(viewModel: SettingsViewModel) {
     modifier =
       Modifier
         .fillMaxWidth()
-        .clickable(enabled = enabled) { storageExpanded = true }
+        .settingsItem(onClickLabel = stringResource(R.string.a11y_action_change), enabled = enabled) { storageExpanded = true }
         .padding(horizontal = 24.dp, vertical = 12.dp),
   ) {
     Column(

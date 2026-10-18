@@ -44,7 +44,7 @@ fun LibraryOrderingSettingsComposable(viewModel: SettingsViewModel) {
     modifier =
       Modifier
         .fillMaxWidth()
-        .clickable { libraryOrderingExpanded = true }
+        .settingsItem(onClickLabel = stringResource(R.string.a11y_action_change)) { libraryOrderingExpanded = true }
         .padding(horizontal = 24.dp, vertical = 12.dp),
   ) {
     Column(

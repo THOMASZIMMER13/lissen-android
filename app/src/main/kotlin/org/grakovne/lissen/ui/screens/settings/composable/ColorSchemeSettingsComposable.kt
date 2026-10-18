@@ -34,7 +34,7 @@ fun ColorSchemeSettingsComposable(viewModel: SettingsViewModel) {
     modifier =
       Modifier
         .fillMaxWidth()
-        .clickable { colorSchemeExpanded = true }
+        .settingsItem(onClickLabel = stringResource(R.string.a11y_action_change)) { colorSchemeExpanded = true }
         .padding(horizontal = 24.dp, vertical = 12.dp),
   ) {
     Column(

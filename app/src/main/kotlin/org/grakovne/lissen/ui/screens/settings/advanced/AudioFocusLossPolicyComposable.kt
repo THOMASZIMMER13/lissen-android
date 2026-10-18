@@ -24,6 +24,7 @@ import org.grakovne.lissen.R
 import org.grakovne.lissen.common.AudioFocusLossPolicy
 import org.grakovne.lissen.ui.screens.settings.composable.CommonSettingsItem
 import org.grakovne.lissen.ui.screens.settings.composable.CommonSettingsItemComposable
+import org.grakovne.lissen.ui.screens.settings.composable.settingsItem
 import org.grakovne.lissen.viewmodel.SettingsViewModel
 
 @Composable
@@ -36,7 +37,7 @@ fun AudioFocusLossPolicyComposable(viewModel: SettingsViewModel) {
     modifier =
       Modifier
         .fillMaxWidth()
-        .clickable { expanded = true }
+        .settingsItem(onClickLabel = stringResource(R.string.a11y_action_change)) { expanded = true }
         .padding(horizontal = 24.dp, vertical = 12.dp),
   ) {
     Column(modifier = Modifier.weight(1f)) {

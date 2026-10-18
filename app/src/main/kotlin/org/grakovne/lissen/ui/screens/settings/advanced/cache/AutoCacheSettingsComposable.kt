@@ -51,6 +51,7 @@ import org.grakovne.lissen.ui.components.LissenModalBottomSheet
 import org.grakovne.lissen.ui.components.slider.CommonSlider
 import org.grakovne.lissen.ui.screens.common.makeText
 import org.grakovne.lissen.ui.screens.settings.composable.CommonSettingsItem
+import org.grakovne.lissen.ui.screens.settings.composable.settingsItem
 import org.grakovne.lissen.viewmodel.SettingsViewModel
 import kotlin.math.roundToInt
 
@@ -73,7 +74,7 @@ fun AutoCacheSettingsComposable(viewModel: SettingsViewModel) {
     modifier =
       Modifier
         .fillMaxWidth()
-        .clickable { autoCacheExpanded = true }
+        .settingsItem(onClickLabel = stringResource(R.string.a11y_action_change)) { autoCacheExpanded = true }
         .padding(horizontal = 24.dp, vertical = 12.dp),
   ) {
     Column(

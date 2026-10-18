@@ -26,7 +26,7 @@ fun GitHubLinkComposable() {
     modifier =
       Modifier
         .fillMaxWidth()
-        .clickable {
+        .settingsItem(onClickLabel = stringResource(R.string.a11y_action_open)) {
           try {
             // the fork's own repository (the original project is credited in its README)
             uriHandler.openUri("https://github.com/THOMASZIMMER13/lissen-android")

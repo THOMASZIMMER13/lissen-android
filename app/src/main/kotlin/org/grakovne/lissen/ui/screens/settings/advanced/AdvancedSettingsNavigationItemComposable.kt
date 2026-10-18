@@ -14,12 +14,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.grakovne.lissen.R
+import org.grakovne.lissen.ui.screens.settings.composable.settingsItem
 
 @Composable
 fun AdvancedSettingsNavigationItemComposable(
@@ -31,7 +34,7 @@ fun AdvancedSettingsNavigationItemComposable(
     modifier =
       Modifier
         .fillMaxWidth()
-        .clickable { onclick() }
+        .settingsItem(onClickLabel = stringResource(R.string.a11y_action_open)) { onclick() }
         // Merge title + description into one Button target; the chevron below is decorative,
         // so TalkBack stops here once instead of also landing on an unlabeled arrow button.
         .semantics(mergeDescendants = true) { role = Role.Button }

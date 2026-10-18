@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -46,8 +47,13 @@ fun SettingsToggleItem(
               )
             }
 
+            // Disabled, the row is still one Switch target (title, description and state in a
+            // single stop), read as unavailable, instead of three separate stops.
             false -> {
-              it
+              it.semantics(mergeDescendants = true) {
+                role = Role.Switch
+                disabled()
+              }
             }
           }
         }.semantics {

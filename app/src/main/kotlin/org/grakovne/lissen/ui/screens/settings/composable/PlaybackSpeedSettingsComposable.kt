@@ -49,7 +49,7 @@ fun PlaybackSpeedSettingsComposable(viewModel: SettingsViewModel) {
     modifier =
       Modifier
         .fillMaxWidth()
-        .clickable { expanded = true }
+        .settingsItem(onClickLabel = stringResource(R.string.a11y_action_change)) { expanded = true }
         .padding(horizontal = 24.dp, vertical = 12.dp),
   ) {
     Column(modifier = Modifier.weight(1f)) {

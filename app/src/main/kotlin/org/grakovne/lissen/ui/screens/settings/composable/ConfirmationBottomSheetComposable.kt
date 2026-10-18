@@ -57,7 +57,7 @@ fun ConfirmationBottomSheetComposable(
           Modifier
             .fillMaxWidth()
             .padding(top = 12.dp)
-            .clickable { onConfirm() },
+            .settingsItem(onClickLabel = null) { onConfirm() },
       )
     }
   }

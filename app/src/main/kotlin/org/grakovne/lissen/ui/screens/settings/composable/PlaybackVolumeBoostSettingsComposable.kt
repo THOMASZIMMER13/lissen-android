@@ -46,7 +46,7 @@ fun PlaybackVolumeBoostSettingsComposable(viewModel: SettingsViewModel) {
     modifier =
       Modifier
         .fillMaxWidth()
-        .clickable { volumeBoostExpanded = true }
+        .settingsItem(onClickLabel = stringResource(R.string.a11y_action_change)) { volumeBoostExpanded = true }
         .padding(horizontal = 24.dp, vertical = 12.dp),
   ) {
     Column(modifier = Modifier.weight(1f)) {

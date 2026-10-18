@@ -24,6 +24,7 @@ import org.grakovne.lissen.R
 import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.ui.screens.settings.composable.CommonSettingsItem
 import org.grakovne.lissen.ui.screens.settings.composable.CommonSettingsMultiItemComposable
+import org.grakovne.lissen.ui.screens.settings.composable.settingsItem
 import org.grakovne.lissen.viewmodel.SettingsViewModel
 
 @Composable
@@ -41,8 +42,10 @@ fun LibraryTypeAutoCacheSettingsComposable(
     modifier =
       Modifier
         .fillMaxWidth()
-        .clickable(enabled = preferredDownloadOption != null) { libraryTypeExpanded = true }
-        .padding(horizontal = 24.dp, vertical = 12.dp),
+        .settingsItem(onClickLabel = stringResource(R.string.a11y_action_change), enabled = preferredDownloadOption != null) {
+          libraryTypeExpanded =
+            true
+        }.padding(horizontal = 24.dp, vertical = 12.dp),
   ) {
     Column(
       modifier = Modifier.weight(1f),

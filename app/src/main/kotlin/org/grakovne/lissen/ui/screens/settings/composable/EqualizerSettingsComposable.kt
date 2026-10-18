@@ -89,7 +89,7 @@ internal fun EqualizerSettingsRow(
     modifier =
       Modifier
         .fillMaxWidth()
-        .clickable { onClick() }
+        .settingsItem(onClickLabel = stringResource(R.string.a11y_action_change)) { onClick() }
         .padding(horizontal = 24.dp, vertical = 12.dp),
   ) {
     Column(modifier = Modifier.weight(1f)) {

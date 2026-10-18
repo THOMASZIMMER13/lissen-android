@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.grakovne.lissen.R
+import org.grakovne.lissen.ui.screens.settings.composable.settingsItem
 import org.grakovne.lissen.viewmodel.CachingModelView
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -43,7 +44,7 @@ fun ClearThumbnailCacheComposable(cachingModelView: CachingModelView) {
     modifier =
       Modifier
         .fillMaxWidth()
-        .clickable { showConfirmation = true }
+        .settingsItem(onClickLabel = stringResource(R.string.a11y_action_clear)) { showConfirmation = true }
         .padding(start = 24.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
@@ -93,7 +94,7 @@ fun ClearThumbnailCacheComposable(cachingModelView: CachingModelView) {
             Modifier
               .fillMaxWidth()
               .padding(top = 12.dp)
-              .clickable {
+              .settingsItem(onClickLabel = null) {
                 showConfirmation = false
                 scope.launch { cachingModelView.clearShortTermCache() }
                 showClearedToast(context)

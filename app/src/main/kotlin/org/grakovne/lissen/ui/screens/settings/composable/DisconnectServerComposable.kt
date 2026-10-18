@@ -34,7 +34,7 @@ fun DisconnectServerComposable(
     modifier =
       Modifier
         .fillMaxWidth()
-        .clickable { showConfirmation = true }
+        .settingsItem(onClickLabel = stringResource(R.string.a11y_action_disconnect)) { showConfirmation = true }
         .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 12.dp),
     horizontalArrangement = Arrangement.Center,
     verticalAlignment = Alignment.CenterVertically,

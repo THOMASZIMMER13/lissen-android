@@ -41,6 +41,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.grakovne.lissen.R
 import org.grakovne.lissen.ui.screens.settings.composable.SettingsTopAppBar
+import org.grakovne.lissen.ui.screens.settings.composable.settingsItem
 import org.grakovne.lissen.viewmodel.SettingsViewModel
 
 @Composable
@@ -205,7 +206,7 @@ fun ClientCertificateSettingsScreen(onBack: () -> Unit) {
             modifier =
               Modifier
                 .fillMaxWidth()
-                .clickable { viewModel.clearClientCertAlias() }
+                .settingsItem(onClickLabel = stringResource(R.string.a11y_action_remove)) { viewModel.clearClientCertAlias() }
                 .padding(vertical = 12.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
