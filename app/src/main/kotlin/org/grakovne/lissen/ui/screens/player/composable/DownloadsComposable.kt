@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.grakovne.lissen.R
 import org.grakovne.lissen.domain.AllItemsDownloadOption
@@ -85,6 +86,18 @@ fun DownloadsComposable(
             },
           style = typography.bodyLarge,
         )
+
+        // The options below are greyed out in this mode; say why, rather than leaving the
+        // listener with a row of unavailable buttons.
+        if (isForceCache) {
+          Text(
+            text = stringResource(R.string.downloads_menu_disabled_force_cache),
+            style = typography.bodyMedium,
+            color = colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 4.dp),
+          )
+        }
 
         Spacer(modifier = Modifier.height(8.dp))
 

@@ -344,6 +344,14 @@
     <string name="login_cleartext_warning">Unencrypted connection: your password will travel in clear text over the internet. Use https:// if your server supports it.</string>
     <string name="announcement_session_expired">Session expired. Sign in again to sync your progress.</string>
     <string name="announcement_downloads_cancelled">Downloads cancelled</string>
+    <string name="a11y_show_books_of">see the books by %1$s</string>
+    <string name="a11y_type_chapters_count">type the number</string>
+    <string name="a11y_chapters_count_field">Number of chapters</string>
+    <string name="downloads_menu_disabled_force_cache">Downloaded only mode: new downloads are turned off.</string>
+    <plurals name="a11y_chapters_to_download">
+        <item quantity="one">%d chapter to download</item>
+        <item quantity="other">%d chapters to download</item>
+    </plurals>
     <string name="a11y_action_change">change</string>
     <string name="a11y_action_open">open</string>
     <string name="a11y_action_clear">clear</string>

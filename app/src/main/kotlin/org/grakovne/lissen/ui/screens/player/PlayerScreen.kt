@@ -51,6 +51,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -631,6 +632,7 @@ fun InfoRow(
   textValue: String,
   onClick: (() -> Unit)? = null,
   testTag: String? = null,
+  onClickLabel: String? = null,
 ) {
   Spacer(modifier = Modifier.height(8.dp))
 
@@ -641,14 +643,18 @@ fun InfoRow(
         .let { if (testTag != null) it.testTag(testTag) else it }
         .let { base ->
           when (onClick) {
+            // read as one stop ("Narrator: …") instead of the label and the value apart
             null -> {
-              base
+              base.semantics(mergeDescendants = true) {}
             }
 
+            // a link: a button that says where it leads ("see the books by …")
             else -> {
               base.clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
+                role = Role.Button,
+                onClickLabel = onClickLabel,
               ) { onClick() }
             }
           }

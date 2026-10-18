@@ -112,6 +112,7 @@ fun MediaDetailComposable(
           }
 
         seriesItems.forEach { series ->
+          val showSeriesBooksLabel = stringResource(R.string.a11y_show_books_of, series.name)
           val seriesLabel =
             buildString {
               append(series.name)
@@ -134,6 +135,7 @@ fun MediaDetailComposable(
                 .clickable(
                   interactionSource = remember { MutableInteractionSource() },
                   indication = null,
+                  onClickLabel = showSeriesBooksLabel,
                 ) {
                   onDismissRequest()
                   navController.showLinkedSearch(series.name)
@@ -154,6 +156,7 @@ fun MediaDetailComposable(
                 navController.showLinkedSearch(it)
               },
               testTag = "linkedSearchAuthor",
+              onClickLabel = stringResource(R.string.a11y_show_books_of, it),
             )
           }
 

@@ -262,6 +262,14 @@
     <string name="login_cleartext_warning">Connexion non chiffrée : votre mot de passe circulera en clair sur Internet. Utilisez https:// si votre serveur le permet.</string>
     <string name="announcement_session_expired">Session expirée. Reconnectez-vous pour synchroniser votre progression.</string>
     <string name="announcement_downloads_cancelled">Téléchargements annulés</string>
+    <string name="a11y_show_books_of">voir les livres de %1$s</string>
+    <string name="a11y_type_chapters_count">saisir le nombre</string>
+    <string name="a11y_chapters_count_field">Nombre de chapitres</string>
+    <string name="downloads_menu_disabled_force_cache">Mode Uniquement téléchargés : les nouveaux téléchargements sont désactivés.</string>
+    <plurals name="a11y_chapters_to_download">
+        <item quantity="one">%d chapitre à télécharger</item>
+        <item quantity="other">%d chapitres à télécharger</item>
+    </plurals>
     <string name="a11y_action_change">modifier</string>
     <string name="a11y_action_open">ouvrir</string>
     <string name="a11y_action_clear">effacer</string>

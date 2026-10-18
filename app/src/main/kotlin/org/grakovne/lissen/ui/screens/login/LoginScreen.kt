@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -191,7 +192,8 @@ fun LoginScreen(
                   letterSpacing = 1.5.sp,
                   textAlign = TextAlign.Center,
                 ),
-              modifier = Modifier.padding(vertical = 32.dp),
+              // the screen's heading, so TalkBack users can jump to it and know where they are
+              modifier = Modifier.padding(vertical = 32.dp).semantics { heading() },
             )
 
             OutlinedTextField(

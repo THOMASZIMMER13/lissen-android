@@ -56,6 +56,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -279,6 +281,7 @@ fun LibraryScreen(
   }
 
   val libraryTitle = remember(preferredLibrary) { provideLibraryTitle() }
+  val switchLibraryLabel = stringResource(R.string.a11y_switch_library)
   val recentVisible by remember { derivedStateOf { isRecentVisible() } }
 
   val navBarTitle by remember(libraryTitle) {
@@ -337,11 +340,15 @@ fun LibraryScreen(
             Row(
               modifier =
                 when (navBarTitle) {
+                  // The whole title row is the "switch library" button (the arrow inside is
+                  // decorative): one TalkBack stop instead of the title plus a second button.
                   libraryTitle -> {
                     Modifier
                       .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
+                        role = Role.Button,
+                        onClickLabel = switchLibraryLabel,
                       ) { preferredLibraryExpanded = true }
                       .fillMaxWidth()
                   }
@@ -362,7 +369,7 @@ fun LibraryScreen(
               )
 
               if (navBarTitle == libraryTitle) {
-                LibrarySwitchComposable { preferredLibraryExpanded = true }
+                LibrarySwitchComposable()
               }
             }
           }
@@ -477,6 +484,8 @@ fun LibraryScreen(
                             .clickable(
                               interactionSource = remember { MutableInteractionSource() },
                               indication = null,
+                              role = Role.Button,
+                              onClickLabel = switchLibraryLabel,
                             ) { preferredLibraryExpanded = true }
                             .fillMaxWidth(),
                       ) {
@@ -485,7 +494,7 @@ fun LibraryScreen(
                           text = libraryTitle,
                         )
 
-                        LibrarySwitchComposable { preferredLibraryExpanded = true }
+                        LibrarySwitchComposable()
                       }
                     }
                   }

@@ -35,7 +35,11 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -62,6 +66,10 @@ fun ChaptersCountStepper(
 
   val stepperColors = IconButtonDefaults.iconButtonColors(contentColor = colorScheme.primary)
   val resolvedNumberColor = if (numberColor == Color.Unspecified) LocalContentColor.current else numberColor
+
+  val countDescription = pluralStringResource(R.plurals.a11y_chapters_to_download, count, count)
+  val editCountLabel = stringResource(R.string.a11y_type_chapters_count)
+  val countFieldLabel = stringResource(R.string.a11y_chapters_count_field)
 
   var isEditing by remember { mutableStateOf(false) }
   var hasFocused by remember { mutableStateOf(false) }
@@ -121,6 +129,7 @@ fun ChaptersCountStepper(
         modifier =
           Modifier
             .width(48.dp)
+            .semantics { contentDescription = countFieldLabel }
             .focusRequester(focusRequester)
             .onFocusChanged {
               when {
@@ -143,10 +152,16 @@ fun ChaptersCountStepper(
         style = typography.titleMedium,
         color = resolvedNumberColor,
         textAlign = TextAlign.Center,
+        // "5 chapters to download, button, double-tap to type the number", not a bare "5"
         modifier =
           Modifier
             .width(48.dp)
-            .clickable(enabled = enabled) { withHaptic(view) { startEditing() } },
+            .clickable(
+              enabled = enabled,
+              role = Role.Button,
+              onClickLabel = editCountLabel,
+            ) { withHaptic(view) { startEditing() } }
+            .semantics { contentDescription = countDescription },
       )
     }
 
