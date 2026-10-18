@@ -75,6 +75,17 @@ fun SearchScreen(
 
     Spacer(Modifier.height(8.dp))
 
+    // Which library the search looks in: it is the one picked in the Library tab, which the
+    // Search tab never said.
+    viewModel.searchedLibraryTitle()?.let { title ->
+      Text(
+        text = stringResource(R.string.search_in_library, title),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 4.dp),
+      )
+    }
+
     SearchStatus(state = state)
 
     val results = (state as? SearchUiState.Results)?.items.orEmpty()

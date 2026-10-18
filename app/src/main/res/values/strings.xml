@@ -345,6 +345,7 @@
     <string name="announcement_group_load_failed">Unable to load the books. Check your connection.</string>
     <string name="search_no_results">No results for “%1$s”</string>
     <string name="search_failed">Search failed. Check your connection.</string>
+    <string name="search_in_library">Searching in: %1$s</string>
     <string name="a11y_chapter_playing">Now playing</string>
     <string name="a11y_chapter_finished">Finished</string>
     <string name="a11y_play_chapter">Play</string>

@@ -34,6 +34,7 @@ import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.domain.PagedItems
 import org.grakovne.lissen.domain.PlaybackSession
 import org.grakovne.lissen.persistence.preferences.LibraryPreferences
+import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -201,6 +202,17 @@ class LibraryAudiobookshelfChannel
       coroutineScope {
         val searchResult = dataRepository.searchBooks(libraryId, query, limit)
 
+        // Diagnostics for searches that miss books: what the server matched, per kind. The books
+        // of a matching author only come from a second request, logged below for each author.
+        searchResult.fold(
+          onSuccess = { result ->
+            Timber.d(
+              "Search: ${result.book.size} book match(es), ${result.authors.size} author(s), ${result.series.size} series",
+            )
+          },
+          onFailure = { error -> Timber.w("Search request failed: ${error.code} ${error.message.orEmpty()}") },
+        )
+
         val byTitle =
           async {
             searchResult
@@ -224,8 +236,15 @@ class LibraryAudiobookshelfChannel
                   .flatMap { authorResponse ->
                     authorResponse
                       .fold(
-                        onSuccess = { it.libraryItems },
-                        onFailure = { emptyList() },
+                        onSuccess = {
+                          Timber.d("Search: author returned ${it.libraryItems.size} book(s)")
+                          it.libraryItems
+                        },
+                        // was dropped silently: a failure here hides every book of the author
+                        onFailure = { error ->
+                          Timber.w("Search: author books failed: ${error.code} ${error.message.orEmpty()}")
+                          emptyList()
+                        },
                       )
                   }
               }.map { librarySearchItemsConverter.apply(it) }

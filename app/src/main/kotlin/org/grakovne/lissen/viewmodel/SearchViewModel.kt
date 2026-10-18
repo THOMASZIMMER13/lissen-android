@@ -53,6 +53,9 @@ class SearchViewModel
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
 
+    /** The library searched (the one picked in the Library tab), shown and read under the field. */
+    fun searchedLibraryTitle(): String? = preferences.getPreferredLibrary()?.title
+
     private val _state = MutableStateFlow<SearchUiState>(SearchUiState.Idle)
     val state: StateFlow<SearchUiState> = _state.asStateFlow()
 
