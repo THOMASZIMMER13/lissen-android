@@ -96,6 +96,11 @@ fun TrackControlComposable(
       )
     val sliderDuration = safeSliderDuration(currentTrackDuration)
 
+    // TalkBack announces every change of a focused slider's value, not only of its spoken state:
+    // the value it sees is therefore the position to the minute too, so it changes once a minute
+    // instead of at every 500 ms tick.
+    val a11yPosition = wholeMinutes(sliderPosition).toFloat().coerceIn(0f, sliderDuration)
+
     // The Box replaces the slider's own semantics: TalkBack's adjust gesture (swipe up / down)
     // moves by the app's seek step instead of the default 5% of the chapter, and the spoken state
     // is the rounded position. Dragging with a finger is unaffected.
@@ -108,12 +113,14 @@ fun TrackControlComposable(
             stateDescription = spokenPosition
             progressBarRangeInfo =
               ProgressBarRangeInfo(
-                current = sliderPosition.toFloat().coerceIn(0f, sliderDuration),
+                current = a11yPosition,
                 range = 0f..sliderDuration,
                 steps = seekSteps(currentTrackDuration, seekTime.forward),
               )
-            setProgress { target ->
-              val position = target.coerceIn(0f, sliderDuration).toDouble()
+            // TalkBack asks for (rounded value ± one step): the step is applied to the real
+            // position, so a swipe moves exactly 30 s and never snaps back to the minute.
+            setProgress { requested ->
+              val position = a11ySeekTarget(sliderPosition, a11yPosition, requested, sliderDuration)
               sliderPosition = position
               viewModel.seekTo(position)
               true
@@ -274,6 +281,19 @@ internal fun seekSteps(
 
   return ((durationSeconds / stepSeconds).toInt() - 1).coerceAtLeast(0)
 }
+
+/**
+ * Where TalkBack's adjust gesture lands. TalkBack only knows the value exposed to it
+ * ([exposedPosition], rounded to the minute) and asks for that value plus or minus one step
+ * ([requested]); the difference is the step, applied to the real position, clamped to the
+ * chapter.
+ */
+internal fun a11ySeekTarget(
+  realPosition: Double,
+  exposedPosition: Float,
+  requested: Float,
+  duration: Float,
+): Double = (realPosition + (requested - exposedPosition)).coerceIn(0.0, duration.toDouble().coerceAtLeast(0.0))
 
 /** The position rounded down to the minute, in seconds, for the spoken slider state. */
 internal fun wholeMinutes(positionSeconds: Double): Int {

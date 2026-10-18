@@ -29,6 +29,23 @@ class TrackControlA11yTest {
   }
 
   @Nested
+  inner class AdjustGesture {
+    @Test
+    fun `a swipe moves the real position by exactly one step`() {
+      // playing at 12:34, exposed to TalkBack as 12:00; it asks for 12:00 + 30 s
+      assertEquals(784.0, a11ySeekTarget(realPosition = 754.0, exposedPosition = 720f, requested = 750f, duration = 3600f))
+      // and backwards: 12:00 - 30 s
+      assertEquals(724.0, a11ySeekTarget(realPosition = 754.0, exposedPosition = 720f, requested = 690f, duration = 3600f))
+    }
+
+    @Test
+    fun `the gesture stays within the chapter`() {
+      assertEquals(0.0, a11ySeekTarget(realPosition = 10.0, exposedPosition = 0f, requested = -30f, duration = 3600f))
+      assertEquals(3600.0, a11ySeekTarget(realPosition = 3590.0, exposedPosition = 3540f, requested = 3570f, duration = 3600f))
+    }
+  }
+
+  @Nested
   inner class WholeMinutes {
     @Test
     fun `the spoken position is rounded down to the minute`() {
