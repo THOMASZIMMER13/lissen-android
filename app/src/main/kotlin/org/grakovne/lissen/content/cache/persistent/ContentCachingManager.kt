@@ -191,7 +191,7 @@ class ContentCachingManager
             }
 
           if (!response.isSuccessful) {
-            Timber.e("Unable to cache media content: $response")
+            Timber.e("Unable to cache media content: HTTP ${response.code}")
             response.close()
             return@withContext CacheState(CacheStatus.Error)
           }

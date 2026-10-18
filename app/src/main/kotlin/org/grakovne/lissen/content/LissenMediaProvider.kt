@@ -507,7 +507,7 @@ class LissenMediaProvider
       username: String,
       password: String,
     ): OperationResult<UserAccount> {
-      Timber.d("Authorizing for $host")
+      Timber.d("Authorizing")
       return provideAuthService().authorize(host, username, password) { onPostLogin(host, it) }
     }
 
@@ -516,7 +516,7 @@ class LissenMediaProvider
       onSuccess: () -> Unit,
       onFailure: (OperationError) -> Unit,
     ) {
-      Timber.d("Starting OAuth for $host")
+      Timber.d("Starting OAuth")
 
       return provideAuthService()
         .startOAuth(
@@ -530,7 +530,7 @@ class LissenMediaProvider
       host: String,
       account: UserAccount,
     ) {
-      Timber.d("Post-login setup for $host")
+      Timber.d("Post-login setup")
       provideAuthService()
         .persistCredentials(
           host = host,

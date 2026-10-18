@@ -43,7 +43,7 @@ class LoginViewModel
     val customOAuthLoginButtonText: StateFlow<String?> = _customOAuthLoginButtonText.asStateFlow()
 
     fun updateAuthData() {
-      Timber.d("User action: updateAuthData for host=${host.value}")
+      Timber.d("User action: updateAuthData")
       viewModelScope
         .launch {
           val value = host.value.ifEmpty { return@launch }
@@ -81,7 +81,7 @@ class LoginViewModel
     }
 
     fun startOAuth() {
-      Timber.d("User action: startOAuth for host=${host.value}")
+      Timber.d("User action: startOAuth")
       viewModelScope.launch {
         _loginState.value = LoginState.Loading
 
@@ -100,7 +100,7 @@ class LoginViewModel
     }
 
     fun login() {
-      Timber.d("User action: login for host=${host.value}")
+      Timber.d("User action: login")
       viewModelScope.launch {
         _loginState.value = LoginState.Loading
 

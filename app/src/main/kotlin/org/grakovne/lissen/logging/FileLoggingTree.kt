@@ -43,7 +43,8 @@ class FileLoggingTree(
     message: String,
     t: Throwable?,
   ) {
-    val line = buildLogLine(priority, tag, message, t)
+    // the file can be exported and shared: no server address in it, whatever the message says
+    val line = redactUrls(buildLogLine(priority, tag, message, t))
     executor.execute {
       try {
         writer.write(line)

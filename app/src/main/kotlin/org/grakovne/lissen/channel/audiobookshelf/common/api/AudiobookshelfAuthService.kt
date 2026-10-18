@@ -61,7 +61,7 @@ class AudiobookshelfAuthService
       password: String,
       onSuccess: suspend (UserAccount) -> Unit,
     ): OperationResult<UserAccount> {
-      Timber.d("Authorizing with credentials for $host")
+      Timber.d("Authorizing with credentials")
       if (host.isBlank() || !urlPattern.matches(host)) {
         return OperationResult.Error(OperationError.InvalidCredentialsHost)
       }
@@ -82,7 +82,7 @@ class AudiobookshelfAuthService
           ?.create(AudiobookshelfApiClient::class.java)
           ?: return OperationResult.Error(OperationError.InternalError)
       } catch (e: Exception) {
-        Timber.e("Unable to build API client for $host due to: ${e.message}")
+        Timber.e("Unable to build API client due to: ${e.message}")
         return OperationResult.Error(OperationError.InternalError)
       }
 
@@ -102,7 +102,7 @@ class AudiobookshelfAuthService
     }
 
     override suspend fun fetchAuthMethods(host: String): OperationResult<AuthData> {
-      Timber.d("Fetching auth methods for $host")
+      Timber.d("Fetching auth methods")
       return withContext(Dispatchers.IO) {
         try {
           val url =
@@ -155,7 +155,7 @@ class AudiobookshelfAuthService
       onSuccess: () -> Unit,
       onFailure: (OperationError) -> Unit,
     ) {
-      Timber.d("Starting OAuth flow for $host")
+      Timber.d("Starting OAuth flow")
 
       session.saveHost(host)
 
@@ -198,7 +198,7 @@ class AudiobookshelfAuthService
               call: Call,
               e: IOException,
             ) {
-              Timber.e(e, "OAuth flow failed for $host")
+              Timber.e(e, "OAuth flow failed")
               onFailure(examineError(e.message ?: ""))
             }
 
@@ -296,7 +296,7 @@ class AudiobookshelfAuthService
               call: Call,
               e: IOException,
             ) {
-              Timber.e(e, "OAuth callback request failed for $host")
+              Timber.e(e, "OAuth callback request failed")
               onFailure(e.message ?: "")
             }
 
@@ -316,7 +316,7 @@ class AudiobookshelfAuthService
                     .fromJson(raw)
                     ?.let { loginResponseConverter.apply(it) }
                     ?: run {
-                      Timber.e("OAuth token exchange returned an empty or unparseable user payload for $host (status=${response.code})")
+                      Timber.e("OAuth token exchange returned an empty or unparseable user payload (status=${response.code})")
                       onFailure("empty_user")
                       return
                     }

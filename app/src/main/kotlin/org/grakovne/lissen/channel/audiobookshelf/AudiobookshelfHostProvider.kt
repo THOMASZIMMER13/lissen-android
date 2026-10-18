@@ -29,19 +29,19 @@ class AudiobookshelfHostProvider
           ?: return null
 
       if (connection.getLocalUrls().isEmpty()) {
-        Timber.d("Using external host: ${externalHost.url}, no local routes")
+        Timber.d("Using external host, no local routes")
         return externalHost
       }
 
       if (networkService.getCurrentNetworkType() == NetworkType.CELLULAR) {
-        Timber.d("Using external host: ${externalHost.url}, no WiFi connection")
+        Timber.d("Using external host, no WiFi connection")
         return externalHost
       }
 
       val currentNetwork =
         networkService
           .getCurrentWifiSSID()
-          ?: return externalHost.also { Timber.d("Using external host: ${externalHost.url}, can't detect WiFi network") }
+          ?: return externalHost.also { Timber.d("Using external host, can't detect WiFi network") }
 
       return connection
         .getLocalUrls()
@@ -49,8 +49,8 @@ class AudiobookshelfHostProvider
         ?.route
         ?.takeIf { localAccessGranted(context, it) }
         ?.let(Host.Companion::internal)
-        ?.also { Timber.d("Using internal host: ${it.url}") }
-        ?: externalHost.also { Timber.d("Using external host: ${it.url}, no internal matches") }
+        ?.also { Timber.d("Using internal host") }
+        ?: externalHost.also { Timber.d("Using external host, no internal matches") }
     }
 
     companion object {
