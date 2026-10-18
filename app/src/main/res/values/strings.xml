@@ -210,6 +210,14 @@
     <string name="settings_screen_equalizer_disabled">Disabled</string>
     <string name="equalizer_restore_default">Restore default</string>
     <string name="a11y_equalizer_band">%s hertz band</string>
+    <string name="a11y_equalizer_band_named">%1$s, %2$d hertz</string>
+    <string name="a11y_equalizer_gain">%1$s decibels</string>
+    <string name="settings_screen_equalizer_explanation">Each slider boosts or cuts one range of sounds, from bass on the left to treble on the right. For a clearer voice, raise the mids a little.</string>
+    <string name="equalizer_range_bass">Bass</string>
+    <string name="equalizer_range_low_mid">Low mids</string>
+    <string name="equalizer_range_mid">Mids</string>
+    <string name="equalizer_range_high_mid">High mids</string>
+    <string name="equalizer_range_treble">Treble</string>
     <string name="a11y_equalizer_restore">Restore equalizer defaults</string>
     <string name="playing_item_details_time_remaining">Time remaining</string>
     <string name="playback_preferences_title">Playback</string>

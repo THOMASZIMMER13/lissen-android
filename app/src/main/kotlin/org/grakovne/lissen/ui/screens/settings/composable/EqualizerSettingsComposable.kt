@@ -1,5 +1,6 @@
 package org.grakovne.lissen.ui.screens.settings.composable
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -136,6 +138,15 @@ internal fun EqualizerSettingsContent(
       style = typography.bodyLarge,
     )
 
+    // What the sliders are for, before reaching them: each one is a range of sounds.
+    Text(
+      text = stringResource(R.string.settings_screen_equalizer_explanation),
+      style = typography.bodySmall,
+      color = colorScheme.onSurfaceVariant,
+      textAlign = TextAlign.Center,
+      modifier = Modifier.padding(horizontal = 24.dp).padding(top = 8.dp),
+    )
+
     Box(
       modifier =
         Modifier
@@ -197,8 +208,10 @@ private fun EqualizerBandColumn(
   onGainChange: (Int) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val bandDescription = stringResource(R.string.a11y_equalizer_band, freqLabel(centerFreqHz))
-  val bandState = "${gainLabel(db)} dB"
+  // "Bass, 60 hertz" and "+3 decibels": a name for the range of sounds, then the exact band
+  val rangeName = stringResource(equalizerRangeLabel(centerFreqHz))
+  val bandDescription = stringResource(R.string.a11y_equalizer_band_named, rangeName, centerFreqHz)
+  val bandState = stringResource(R.string.a11y_equalizer_gain, gainLabel(db))
 
   Column(
     horizontalAlignment = Alignment.CenterHorizontally,
@@ -248,13 +261,43 @@ private fun EqualizerBandColumn(
     )
 
     Text(
-      text = freqLabel(centerFreqHz),
+      text = rangeName,
+      style = typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+      color = colorScheme.onSurface,
+      textAlign = TextAlign.Center,
+      maxLines = 2,
+      modifier = Modifier.padding(top = BAND_LABEL_GAP),
+    )
+
+    Text(
+      text = freqWithUnit(centerFreqHz),
       style = typography.bodySmall,
       color = colorScheme.onSurfaceVariant,
-      modifier = Modifier.padding(top = BAND_LABEL_GAP),
+      textAlign = TextAlign.Center,
     )
   }
 }
+
+/**
+ * The range of sounds a band shapes, named for people rather than by frequency. The limits put
+ * the usual five Android bands (60 Hz, 230 Hz, 910 Hz, 3.6 kHz, 14 kHz) in five different ranges.
+ */
+@StringRes
+internal fun equalizerRangeLabel(hz: Int): Int =
+  when {
+    hz < 150 -> R.string.equalizer_range_bass
+    hz < 500 -> R.string.equalizer_range_low_mid
+    hz < 2_000 -> R.string.equalizer_range_mid
+    hz < 6_000 -> R.string.equalizer_range_high_mid
+    else -> R.string.equalizer_range_treble
+  }
+
+/** The band's frequency with its unit, as shown under the slider ("60 Hz", "3.6 kHz"). */
+internal fun freqWithUnit(hz: Int): String =
+  when {
+    hz < 1000 -> "$hz Hz"
+    else -> "${freqLabel(hz).removeSuffix("k")} kHz"
+  }
 
 internal fun gainLabel(db: Int): String =
   when {

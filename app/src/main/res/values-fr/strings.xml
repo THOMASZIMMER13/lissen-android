@@ -262,6 +262,14 @@
     <string name="login_cleartext_warning">Connexion non chiffrée : votre mot de passe circulera en clair sur Internet. Utilisez https:// si votre serveur le permet.</string>
     <string name="announcement_session_expired">Session expirée. Reconnectez-vous pour synchroniser votre progression.</string>
     <string name="announcement_downloads_cancelled">Téléchargements annulés</string>
+    <string name="a11y_equalizer_band_named">%1$s, %2$d hertz</string>
+    <string name="a11y_equalizer_gain">%1$s décibels</string>
+    <string name="settings_screen_equalizer_explanation">Chaque curseur renforce ou atténue une gamme de sons, des graves à gauche aux aigus à droite. Pour une voix plus claire, augmentez légèrement les médiums.</string>
+    <string name="equalizer_range_bass">Graves</string>
+    <string name="equalizer_range_low_mid">Bas-médiums</string>
+    <string name="equalizer_range_mid">Médiums</string>
+    <string name="equalizer_range_high_mid">Haut-médiums</string>
+    <string name="equalizer_range_treble">Aigus</string>
     <string name="a11y_pane_player">Lecteur</string>
     <string name="a11y_pane_player_with_title">Lecteur, %1$s</string>
     <string name="a11y_show_books_of">voir les livres de %1$s</string>
