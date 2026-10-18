@@ -43,7 +43,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +61,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import coil3.ImageLoader
@@ -113,8 +113,8 @@ fun LibraryScreen(
   val coroutineScope = rememberCoroutineScope()
 
   val activity = LocalActivity.current
-  val recentBooks: List<RecentBook> by libraryViewModel.recentBooks.collectAsState()
-  val favorites by libraryViewModel.favorites.collectAsState(initial = emptySet())
+  val recentBooks: List<RecentBook> by libraryViewModel.recentBooks.collectAsStateWithLifecycle()
+  val favorites by libraryViewModel.favorites.collectAsStateWithLifecycle(initialValue = emptySet())
 
   var currentLibraryId by rememberSaveable { mutableStateOf("") }
   var localCacheUpdatedAt by rememberSaveable { mutableStateOf(0L) }
@@ -122,23 +122,23 @@ fun LibraryScreen(
     mutableStateOf(LibraryOrderingConfiguration.default)
   }
   var pullRefreshing by remember { mutableStateOf(false) }
-  val recentBookRefreshing by libraryViewModel.recentBookUpdating.collectAsState()
-  val searchRequested by libraryViewModel.searchRequested.collectAsState()
-  val searchToken by libraryViewModel.searchToken.collectAsState()
-  val preparingError by playerViewModel.preparingError.collectAsState()
+  val recentBookRefreshing by libraryViewModel.recentBookUpdating.collectAsStateWithLifecycle()
+  val searchRequested by libraryViewModel.searchRequested.collectAsStateWithLifecycle()
+  val searchToken by libraryViewModel.searchToken.collectAsStateWithLifecycle()
+  val preparingError by playerViewModel.preparingError.collectAsStateWithLifecycle()
 
-  val preferredLibrary by settingsViewModel.preferredLibrary.collectAsState()
-  val libraries by settingsViewModel.libraries.collectAsState()
+  val preferredLibrary by settingsViewModel.preferredLibrary.collectAsStateWithLifecycle()
+  val libraries by settingsViewModel.libraries.collectAsStateWithLifecycle()
 
   var preferredLibraryExpanded by remember { mutableStateOf(false) }
   var preferencesExpanded by remember { mutableStateOf(false) }
 
   val library = libraryViewModel.getPager(searchRequested).collectAsLazyPagingItems()
-  val libraryCount by libraryViewModel.totalCount.collectAsState()
-  val expandedGroups by libraryViewModel.expandedGroups.collectAsState()
+  val libraryCount by libraryViewModel.totalCount.collectAsStateWithLifecycle()
+  val expandedGroups by libraryViewModel.expandedGroups.collectAsStateWithLifecycle()
   val groupBooks = libraryViewModel.groupBooks
   val groupLoading = libraryViewModel.groupLoading
-  val libraryGrouping by settingsViewModel.libraryGrouping.collectAsState(LibraryGrouping.NONE)
+  val libraryGrouping by settingsViewModel.libraryGrouping.collectAsStateWithLifecycle(LibraryGrouping.NONE)
 
   val libraryListState = rememberLazyGridState()
 

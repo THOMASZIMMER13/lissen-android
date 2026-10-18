@@ -17,7 +17,6 @@ import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.MaterialTheme.typography
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.grakovne.lissen.R
 import org.grakovne.lissen.common.withHaptic
 import org.grakovne.lissen.ui.components.LissenModalBottomSheet
@@ -43,7 +43,7 @@ import org.grakovne.lissen.viewmodel.SettingsViewModel
 @Composable
 fun PlaybackSpeedSettingsComposable(viewModel: SettingsViewModel) {
   var expanded by remember { mutableStateOf(false) }
-  val preferredSpeed by viewModel.preferredPlaybackSpeed.collectAsState()
+  val preferredSpeed by viewModel.preferredPlaybackSpeed.collectAsStateWithLifecycle()
 
   Row(
     modifier =

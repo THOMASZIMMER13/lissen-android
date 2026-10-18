@@ -46,7 +46,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,6 +66,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.grakovne.lissen.R
 import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.common.LibraryOrderingConfiguration
@@ -95,10 +95,10 @@ fun QuickSettingsComposable(
   settingsModelView: SettingsViewModel = hiltViewModel(),
   libraryViewModel: LibraryViewModel = hiltViewModel(),
 ) {
-  val forceCache by cachingModelView.forceCache.collectAsState(false)
-  val hideCompleted by settingsModelView.hideCompleted.collectAsState(false)
-  val grouping by settingsModelView.libraryGrouping.collectAsState(LibraryGrouping.NONE)
-  val ordering by settingsModelView.preferredLibraryOrdering.collectAsState()
+  val forceCache by cachingModelView.forceCache.collectAsStateWithLifecycle(false)
+  val hideCompleted by settingsModelView.hideCompleted.collectAsStateWithLifecycle(false)
+  val grouping by settingsModelView.libraryGrouping.collectAsStateWithLifecycle(LibraryGrouping.NONE)
+  val ordering by settingsModelView.preferredLibraryOrdering.collectAsStateWithLifecycle()
   val context = LocalContext.current
   val view = LocalView.current
   val isLibrary = libraryViewModel.fetchPreferredLibraryType() == LibraryType.LIBRARY

@@ -26,7 +26,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.grakovne.lissen.R
 import org.grakovne.lissen.channel.common.DEFAULT_USER_AGENT
 import org.grakovne.lissen.ui.components.LissenModalBottomSheet
@@ -56,10 +56,10 @@ fun ConnectionSettingsScreen(
   navController: AppNavigationService,
 ) {
   val viewModel: SettingsViewModel = hiltViewModel()
-  val host by viewModel.host.collectAsState()
-  val bypassSsl by viewModel.bypassSsl.collectAsState()
+  val host by viewModel.host.collectAsStateWithLifecycle()
+  val bypassSsl by viewModel.bypassSsl.collectAsStateWithLifecycle()
 
-  val userAgent by viewModel.userAgent.collectAsState()
+  val userAgent by viewModel.userAgent.collectAsStateWithLifecycle()
   var userAgentExpanded by remember { mutableStateOf(false) }
 
   Scaffold(

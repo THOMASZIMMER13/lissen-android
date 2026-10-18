@@ -14,7 +14,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -34,6 +33,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.ImageLoader
 import coil3.request.ImageRequest
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -69,10 +69,10 @@ fun BookComposable(
   // book's real download state (Room-backed flow + live progress), as on the Home screen.
   val isDownloaded by remember(book.id, cachingModelView) {
     cachingModelView?.provideCacheState(book.id) ?: flowOf(false)
-  }.collectAsState(initial = false)
+  }.collectAsStateWithLifecycle(initialValue = false)
   val cacheState by remember(book.id, cachingModelView) {
     cachingModelView?.getProgress(book.id) ?: MutableStateFlow(CacheState(CacheStatus.Idle))
-  }.collectAsState()
+  }.collectAsStateWithLifecycle()
   val downloadingPercent =
     if (cacheState.status is CacheStatus.Caching) {
       (cacheState.progress.coerceIn(0.0, 1.0) * 100).toInt()

@@ -2,13 +2,13 @@ package org.grakovne.lissen.ui.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.grakovne.lissen.R
 import org.grakovne.lissen.playback.PlaybackInterruption
 import org.grakovne.lissen.playback.interruptionToAnnounce
@@ -21,7 +21,7 @@ import org.grakovne.lissen.viewmodel.PlayerViewModel
  */
 @Composable
 fun PlaybackInterruptionAnnouncer(playerViewModel: PlayerViewModel) {
-  val interruption by playerViewModel.playbackInterruption.collectAsState()
+  val interruption by playerViewModel.playbackInterruption.collectAsStateWithLifecycle()
   val view = LocalView.current
 
   val retryingMessage = stringResource(R.string.a11y_playback_interrupted_retrying)

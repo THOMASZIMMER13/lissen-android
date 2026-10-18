@@ -19,7 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.grakovne.lissen.R
 import org.grakovne.lissen.ui.navigation.AppNavigationService
 import org.grakovne.lissen.viewmodel.SearchUiState
@@ -47,9 +47,9 @@ fun SearchScreen(
   navController: AppNavigationService,
   viewModel: SearchViewModel = hiltViewModel(),
 ) {
-  val query by viewModel.query.collectAsState()
-  val state by viewModel.state.collectAsState()
-  val favorites by viewModel.favorites.collectAsState(initial = emptySet())
+  val query by viewModel.query.collectAsStateWithLifecycle()
+  val state by viewModel.state.collectAsStateWithLifecycle()
+  val favorites by viewModel.favorites.collectAsStateWithLifecycle(initialValue = emptySet())
 
   Column(
     modifier = Modifier.fillMaxSize().padding(16.dp),

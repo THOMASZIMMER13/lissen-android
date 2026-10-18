@@ -19,7 +19,6 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -61,14 +61,16 @@ fun NavigationBarComposable(
   modifier: Modifier = Modifier,
   libraryType: LibraryType,
 ) {
-  val cacheProgress: CacheState by contentCachingModelView.getProgress(book.id).collectAsState()
-  val timerOption by playerViewModel.timerOption.collectAsState()
-  val timerRemaining by playerViewModel.timerRemaining.collectAsState()
-  val playbackSpeed by playerViewModel.playbackSpeed.collectAsState()
-  val playingQueueExpanded by playerViewModel.playingQueueExpanded.collectAsState()
+  val cacheProgress: CacheState by contentCachingModelView.getProgress(book.id).collectAsStateWithLifecycle()
+  val timerOption by playerViewModel.timerOption.collectAsStateWithLifecycle()
+  val timerRemaining by playerViewModel.timerRemaining.collectAsStateWithLifecycle()
+  val playbackSpeed by playerViewModel.playbackSpeed.collectAsStateWithLifecycle()
+  val playingQueueExpanded by playerViewModel.playingQueueExpanded.collectAsStateWithLifecycle()
   val hasEpisodes = book.chapters.isNotEmpty()
 
-  val isMetadataCached by remember(book.id) { contentCachingModelView.provideCacheState(book.id) }.collectAsState(initial = false)
+  val isMetadataCached by remember(book.id) {
+    contentCachingModelView.provideCacheState(book.id)
+  }.collectAsStateWithLifecycle(initialValue = false)
   // Only the chapter matters here: derived from the position, so this whole bar recomposes at
   // a chapter change rather than at every 500 ms position tick.
   val chapterIndexFlow =
@@ -77,8 +79,8 @@ fun NavigationBarComposable(
         .map { calculateChapterIndex(book, it) }
         .distinctUntilChanged()
     }
-  val chapterIndex by chapterIndexFlow.collectAsState(
-    initial = calculateChapterIndex(book, playerViewModel.totalPosition.value),
+  val chapterIndex by chapterIndexFlow.collectAsStateWithLifecycle(
+    initialValue = calculateChapterIndex(book, playerViewModel.totalPosition.value),
   )
   val remainingChapters = (book.chapters.size - chapterIndex).coerceAtLeast(1)
 

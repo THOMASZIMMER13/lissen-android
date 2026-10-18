@@ -26,7 +26,6 @@ import androidx.compose.material3.MaterialTheme.typography
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -43,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.text.HtmlCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.Flow
 import org.grakovne.lissen.R
 import org.grakovne.lissen.domain.DetailedItem
@@ -67,7 +67,7 @@ fun MediaDetailComposable(
   // the second, so the rest of this sheet does not recompose with it.
   val positionSeconds = remember(playingViewModel) { playingViewModel.wholeSecondPosition() }
   val totalDuration = playingBook?.chapters?.sumOf { it.duration }
-  val preferredLibrary by settingsViewModel.preferredLibrary.collectAsState()
+  val preferredLibrary by settingsViewModel.preferredLibrary.collectAsStateWithLifecycle()
   val libraryType = playingBook?.libraryType ?: preferredLibrary?.type ?: LibraryType.UNKNOWN
 
   LissenModalBottomSheet(
@@ -248,7 +248,7 @@ private fun RemainingTimeInfoRow(
   positionSeconds: Flow<Int>,
   initialSeconds: Int,
 ) {
-  val position by positionSeconds.collectAsState(initial = initialSeconds)
+  val position by positionSeconds.collectAsStateWithLifecycle(initialValue = initialSeconds)
 
   InfoRow(
     icon = Icons.Filled.HourglassEmpty,
@@ -264,7 +264,7 @@ private fun ListeningProgressDivider(
   positionSeconds: Flow<Int>,
   initialSeconds: Int,
 ) {
-  val position by positionSeconds.collectAsState(initial = initialSeconds)
+  val position by positionSeconds.collectAsStateWithLifecycle(initialValue = initialSeconds)
 
   Box(
     modifier =

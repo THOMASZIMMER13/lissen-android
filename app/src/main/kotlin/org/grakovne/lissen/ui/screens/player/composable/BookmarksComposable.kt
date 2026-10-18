@@ -30,7 +30,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +49,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import org.grakovne.lissen.R
@@ -71,9 +71,9 @@ fun BookmarksComposable(
   val focusManager = LocalFocusManager.current
   val createBookmarkFocusRequester = remember { FocusRequester() }
 
-  val currentPlayingItem by playerViewModel.book.collectAsState()
-  val currentTrackIndex by playerViewModel.currentChapterIndex.collectAsState()
-  val bookmarks by playerViewModel.bookmarks.collectAsState()
+  val currentPlayingItem by playerViewModel.book.collectAsStateWithLifecycle()
+  val currentTrackIndex by playerViewModel.currentChapterIndex.collectAsStateWithLifecycle()
+  val bookmarks by playerViewModel.bookmarks.collectAsStateWithLifecycle()
 
   var isEditingCreateBookmark by remember { mutableStateOf(false) }
   var createBookmarkField by remember { mutableStateOf(TextFieldValue("")) }
@@ -150,7 +150,7 @@ fun BookmarksComposable(
                 .map { floor(it) }
                 .distinctUntilChanged()
             }
-          val position by positionFlow.collectAsState(initial = floor(playerViewModel.currentChapterPosition.value))
+          val position by positionFlow.collectAsStateWithLifecycle(initialValue = floor(playerViewModel.currentChapterPosition.value))
 
           BookmarkRow(
             title = stringResource(R.string.bookmarks_create_bookmark),

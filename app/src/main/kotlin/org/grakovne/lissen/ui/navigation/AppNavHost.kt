@@ -18,7 +18,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -27,6 +26,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -121,7 +121,7 @@ fun AppNavHost(
   // One player view model for the app-wide pieces (mini player, interruption announcements);
   // the screens' own instances read the same MediaRepository singleton.
   val playerViewModel: PlayerViewModel = hiltViewModel()
-  val playingBook by playerViewModel.book.collectAsState()
+  val playingBook by playerViewModel.book.collectAsStateWithLifecycle()
 
   PlaybackInterruptionAnnouncer(playerViewModel)
 

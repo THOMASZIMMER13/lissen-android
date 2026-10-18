@@ -19,7 +19,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -40,6 +39,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import org.grakovne.lissen.R
 import org.grakovne.lissen.domain.CacheStatus
@@ -55,12 +55,12 @@ fun HomeScreen(
 ) {
   LaunchedEffect(Unit) { viewModel.refresh() }
 
-  val continueListening by viewModel.continueListening.collectAsState()
-  val favorites by viewModel.favorites.collectAsState(initial = emptySet())
-  val favoriteBooks by viewModel.favoriteBooks.collectAsState()
-  val newBooks by viewModel.newBooks.collectAsState()
-  val loading by viewModel.loading.collectAsState()
-  val loadFailed by viewModel.loadFailed.collectAsState()
+  val continueListening by viewModel.continueListening.collectAsStateWithLifecycle()
+  val favorites by viewModel.favorites.collectAsStateWithLifecycle(initialValue = emptySet())
+  val favoriteBooks by viewModel.favoriteBooks.collectAsStateWithLifecycle()
+  val newBooks by viewModel.newBooks.collectAsStateWithLifecycle()
+  val loading by viewModel.loading.collectAsStateWithLifecycle()
+  val loadFailed by viewModel.loadFailed.collectAsStateWithLifecycle()
 
   val isEmpty = continueListening.isEmpty() && newBooks.isEmpty() && favoriteBooks.isEmpty()
 
@@ -247,8 +247,8 @@ private fun HomeBookRow(
   // Same reactive sources as the player: the Room-backed flow re-emits whenever the book is
   // added to or removed from the local cache, and the progress flow tracks an ongoing download,
   // so the row's actions and spoken state follow the download without a manual refresh.
-  val isDownloaded by remember(bookId) { cachingModelView.provideCacheState(bookId) }.collectAsState(initial = false)
-  val cacheState by remember(bookId) { cachingModelView.getProgress(bookId) }.collectAsState()
+  val isDownloaded by remember(bookId) { cachingModelView.provideCacheState(bookId) }.collectAsStateWithLifecycle(initialValue = false)
+  val cacheState by remember(bookId) { cachingModelView.getProgress(bookId) }.collectAsStateWithLifecycle()
   val downloadingPercent =
     if (cacheState.status is CacheStatus.Caching) {
       (cacheState.progress.coerceIn(0.0, 1.0) * 100).toInt()

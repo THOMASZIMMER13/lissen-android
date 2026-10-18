@@ -40,7 +40,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -67,6 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import coil3.ImageLoader
@@ -106,8 +106,8 @@ fun CachedItemsSettingsScreen(
 
   var pullRefreshing by remember { mutableStateOf(false) }
   val cachedItems = viewModel.libraryPager.collectAsLazyPagingItems()
-  val allCachedItems by viewModel.allCachedItems.collectAsState()
-  val activeDownloads by viewModel.activeDownloads.collectAsState()
+  val allCachedItems by viewModel.allCachedItems.collectAsStateWithLifecycle()
+  val activeDownloads by viewModel.activeDownloads.collectAsStateWithLifecycle()
 
   // The grouped Downloads tab needs the full, unpaged list to build the Author -> Series tree.
   LaunchedEffect(grouped) {
@@ -224,7 +224,7 @@ private fun CachedItemsComposable(
   onItemRemoved: () -> Unit,
 ) {
   val state = rememberLazyListState()
-  val itemsCount by viewModel.totalCount.collectAsState()
+  val itemsCount by viewModel.totalCount.collectAsStateWithLifecycle()
 
   val showScrollbar by remember {
     derivedStateOf {
