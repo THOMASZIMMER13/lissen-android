@@ -201,7 +201,7 @@ fun AppNavHost(
         // The Navigation component already URL-decodes argument values, so read them as-is.
         val linkedSearchToken = backStackEntry.arguments?.getString(ARG_LINKED_SEARCH_TOKEN)
 
-        TabPane(title = stringResource(R.string.library_screen_library_title)) {
+        ScreenPane(title = stringResource(R.string.library_screen_library_title)) {
           LibraryScreen(
             navController = navigationService,
             imageLoader = imageLoader,
@@ -235,30 +235,40 @@ fun AppNavHost(
         val bookSubtitle = navigationStack.arguments?.getString(ARG_BOOK_SUBTITLE)
         val startInstantly = navigationStack.arguments?.getBoolean(ARG_START_INSTANTLY) ?: false
 
-        PlayerScreen(
-          navController = navigationService,
-          imageLoader = imageLoader,
-          bookId = bookId,
-          bookTitle = bookTitle,
-          bookSubtitle = bookSubtitle,
-          playInstantly = startInstantly,
-        )
+        val playerPaneTitle =
+          when (bookTitle.isBlank()) {
+            true -> stringResource(R.string.a11y_pane_player)
+            false -> stringResource(R.string.a11y_pane_player_with_title, bookTitle)
+          }
+
+        ScreenPane(title = playerPaneTitle) {
+          PlayerScreen(
+            navController = navigationService,
+            imageLoader = imageLoader,
+            bookId = bookId,
+            bookTitle = bookTitle,
+            bookSubtitle = bookSubtitle,
+            playInstantly = startInstantly,
+          )
+        }
       }
 
       composable(route = ROUTE_LOGIN) {
-        LoginScreen(navigationService)
+        ScreenPane(title = stringResource(R.string.login_screen_title)) {
+          LoginScreen(navigationService)
+        }
       }
 
       // Bottom-navigation tabs. Downloads reuses the existing cached-items screen. Each tab is
-      // wrapped in a TabPane so TalkBack announces the tab's name when it is shown.
+      // wrapped in a ScreenPane so TalkBack announces the tab's name when it is shown.
       composable(route = ROUTE_HOME) {
-        TabPane(title = stringResource(R.string.bottom_tab_home)) {
+        ScreenPane(title = stringResource(R.string.bottom_tab_home)) {
           HomeScreen(navController = navigationService)
         }
       }
 
       composable(route = ROUTE_SEARCH) {
-        TabPane(title = stringResource(R.string.bottom_tab_search)) {
+        ScreenPane(title = stringResource(R.string.bottom_tab_search)) {
           SearchScreen(navController = navigationService)
         }
       }
@@ -266,7 +276,7 @@ fun AppNavHost(
       composable(route = ROUTE_DOWNLOADS) {
         // The downloads tab reuses the cached-items list but presents as a tab root:
         // "Downloads" title and no back arrow.
-        TabPane(title = stringResource(R.string.bottom_tab_downloads)) {
+        ScreenPane(title = stringResource(R.string.bottom_tab_downloads)) {
           CachedItemsSettingsScreen(
             onBack = { navigationService.showLibraryTab() },
             imageLoader = imageLoader,
@@ -338,11 +348,12 @@ fun AppNavHost(
 }
 
 /**
- * Root of a bottom-navigation tab. The pane title makes TalkBack announce the tab's name when
- * its content appears, so switching tabs is not a silent context change.
+ * Root of a screen: a bottom-navigation tab, the player or sign-in. The pane title makes
+ * TalkBack announce the screen's name when its content appears, so moving to it is not a
+ * silent context change. (Settings screens get theirs from SettingsTopAppBar.)
  */
 @Composable
-private fun TabPane(
+private fun ScreenPane(
   title: String,
   content: @Composable () -> Unit,
 ) {
