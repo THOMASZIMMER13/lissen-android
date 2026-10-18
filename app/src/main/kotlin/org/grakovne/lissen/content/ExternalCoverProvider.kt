@@ -12,9 +12,11 @@ import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.grakovne.lissen.BuildConfig
 import org.grakovne.lissen.R
 import org.grakovne.lissen.content.cache.temporary.SeriesCoverProvider
+import timber.log.Timber
 import java.io.File
 
 @EntryPoint
@@ -89,12 +91,12 @@ class ExternalCoverProvider : FileProvider() {
     val bookId = uri.lastPathSegment ?: return fallbackCover()
 
     return runBlocking(Dispatchers.IO) {
-      lissenMediaProvider
-        .fetchBookCover(bookId = bookId)
-        .fold(
+      withCoverTimeout { lissenMediaProvider.fetchBookCover(bookId = bookId) }
+        ?.fold(
           onSuccess = { it.toAssetFileDescriptor() },
           onFailure = { fallbackCover() },
         )
+        ?: fallbackCover()
     }
   }
 
@@ -107,12 +109,12 @@ class ExternalCoverProvider : FileProvider() {
     val coverItemIds = segments[2].split(",").filter { it.isNotBlank() }
 
     return runBlocking(Dispatchers.IO) {
-      seriesCoverProvider
-        .provideSeriesCover(seriesId = seriesId, coverItemIds = coverItemIds)
-        .fold(
+      withCoverTimeout { seriesCoverProvider.provideSeriesCover(seriesId = seriesId, coverItemIds = coverItemIds) }
+        ?.fold(
           onSuccess = { it.toAssetFileDescriptor() },
           onFailure = { fallbackCover() },
         )
+        ?: fallbackCover()
     }
   }
 
@@ -125,3 +127,25 @@ class ExternalCoverProvider : FileProvider() {
       AssetFileDescriptor.UNKNOWN_LENGTH,
     )
 }
+
+/**
+ * Cover requests are answered on the caller's Binder thread (Android Auto, a widget, the player
+ * notification), which stays blocked until a file is returned. A cover not cached yet goes to
+ * the network, where the HTTP client allows 20 s to connect and 120 s to read: without a bound
+ * the caller could freeze for minutes. 8 s leaves room for a slow mobile network, then the
+ * fallback cover is served and the next request tries again. The fetch is a cancellable Retrofit
+ * call, and a cover is written to a temporary file before being moved into the cache, so an
+ * interrupted fetch never leaves a truncated cover behind.
+ */
+internal const val COVER_TIMEOUT_MS = 8_000L
+
+/** Runs [block] for at most [timeoutMs]; null when it did not finish in time. */
+internal suspend fun <T> withCoverTimeout(
+  timeoutMs: Long = COVER_TIMEOUT_MS,
+  block: suspend () -> T,
+): T? =
+  withTimeoutOrNull(timeoutMs) { block() }
+    ?: run {
+      Timber.w("Cover not ready within ${timeoutMs}ms, serving the fallback")
+      null
+    }
