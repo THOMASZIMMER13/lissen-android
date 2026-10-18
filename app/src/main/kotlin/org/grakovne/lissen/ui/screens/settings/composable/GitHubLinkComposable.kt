@@ -28,7 +28,8 @@ fun GitHubLinkComposable() {
         .fillMaxWidth()
         .clickable {
           try {
-            uriHandler.openUri("https://github.com/GrakovNe/lissen-android")
+            // the fork's own repository (the original project is credited in its README)
+            uriHandler.openUri("https://github.com/THOMASZIMMER13/lissen-android")
           } catch (ex: Exception) {
             Timber.d("Unable to open Github Link due to ${ex.message}")
           }
