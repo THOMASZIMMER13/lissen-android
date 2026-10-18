@@ -3,6 +3,8 @@ package org.grakovne.lissen.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -10,27 +12,41 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.common.announcement.AnnouncementBus
 import org.grakovne.lissen.common.announcement.toggleFavoriteAndAnnounce
 import org.grakovne.lissen.content.LissenMediaProvider
+import org.grakovne.lissen.content.search.MatchField
+import org.grakovne.lissen.content.search.SearchIndexRepository
+import org.grakovne.lissen.content.search.SearchIndexState
+import org.grakovne.lissen.content.search.SearchOutcome
+import org.grakovne.lissen.content.search.searchIndex
 import org.grakovne.lissen.domain.Book
+import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.persistence.preferences.FavoritesPreferences
 import org.grakovne.lissen.persistence.preferences.LibraryPreferences
 import javax.inject.Inject
 
 /**
- * What the Search tab shows (and speaks): nothing typed yet, a search in progress, the results,
- * no result for the query, or a failure. Each state is distinct, so an empty list never has to
- * be guessed as "loading", "nothing found" or "error".
+ * What the Search tab shows (and speaks): nothing typed yet, the index being prepared, a search
+ * in progress, the results, no result for the query, or a failure. Each state is distinct, so
+ * an empty list never has to be guessed as "loading", "nothing found" or "error".
  */
 sealed interface SearchUiState {
   data object Idle : SearchUiState
 
   data object Loading : SearchUiState
 
+  /** The search index is being built the first time; [percent] moves by quarters. */
+  data class Preparing(
+    val percent: Int,
+  ) : SearchUiState
+
+  /** [items] are the best matches (at most the display limit), [total] counts every match. */
   data class Results(
-    val items: List<HomeShelfItem>,
+    val items: List<SearchResultItem>,
+    val total: Int,
   ) : SearchUiState
 
   data class Empty(
@@ -40,7 +56,21 @@ sealed interface SearchUiState {
   data object Error : SearchUiState
 }
 
-/** Backs the Search tab: debounced book search against the preferred library. */
+/** A result row; [matchField] says why it is listed when the match is not in the title. */
+data class SearchResultItem(
+  val id: String,
+  val title: String,
+  val author: String?,
+  val matchField: MatchField? = null,
+  val matchText: String? = null,
+)
+
+/**
+ * Backs the Search tab. A books library is searched in the app, on its search index (every book
+ * with its title, author, series, narrator, subtitle): tolerant to accents, word order and typos,
+ * and independent of the server's search. The server search is the fallback when the index could
+ * not be built, and "Downloaded only" searches the downloaded books.
+ */
 @HiltViewModel
 class SearchViewModel
   @Inject
@@ -49,19 +79,44 @@ class SearchViewModel
     private val preferences: LibraryPreferences,
     private val favoritesPreferences: FavoritesPreferences,
     private val announcements: AnnouncementBus,
+    private val searchIndexRepository: SearchIndexRepository,
   ) : ViewModel() {
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
-
-    /** The library searched (the one picked in the Library tab), shown and read under the field. */
-    fun searchedLibraryTitle(): String? = preferences.getPreferredLibrary()?.title
 
     private val _state = MutableStateFlow<SearchUiState>(SearchUiState.Idle)
     val state: StateFlow<SearchUiState> = _state.asStateFlow()
 
     val favorites: Flow<Set<String>> = favoritesPreferences.favoritesFlow
 
+    // where the ranking runs: off the main thread, replaceable in tests
+    internal var computation: CoroutineDispatcher = Dispatchers.Default
+
     private var searchJob: Job? = null
+
+    init {
+      indexedLibraryId()?.let { libraryId ->
+        viewModelScope.launch { searchIndexRepository.prepare(libraryId) }
+      }
+
+      // a query typed while the index was being prepared runs as soon as it is ready
+      viewModelScope.launch {
+        searchIndexRepository.state.collect { index ->
+          if (_state.value !is SearchUiState.Preparing) return@collect
+
+          when (index) {
+            is SearchIndexState.Building -> _state.value = SearchUiState.Preparing(quarter(index.percent))
+            else -> _query.value.takeIf { it.isNotBlank() }?.let { search(it) }
+          }
+        }
+      }
+    }
+
+    /** The library searched (the one picked in the Library tab), shown and read under the field. */
+    fun searchedLibraryTitle(): String? = preferences.getPreferredLibrary()?.title
+
+    /** Whether this library is searched on the index, which the user can then rebuild. */
+    fun usesSearchIndex(): Boolean = indexedLibraryId() != null
 
     fun onQueryChange(value: String) {
       _query.value = value
@@ -78,25 +133,103 @@ class SearchViewModel
       searchJob =
         viewModelScope.launch {
           delay(SEARCH_DEBOUNCE_MILLIS)
-
-          val libraryId = preferences.getPreferredLibrary()?.id
-          _state.value =
-            when (libraryId) {
-              null -> SearchUiState.Error
-              else -> searchState(value, mediaChannel.searchBooks(libraryId, value, SEARCH_LIMIT))
-            }
+          search(value)
         }
+    }
+
+    /** The user's "update the search index": a full rebuild, then the current query again. */
+    fun rebuildIndex() {
+      val libraryId = indexedLibraryId() ?: return
+
+      viewModelScope.launch {
+        searchIndexRepository.rebuild(libraryId)
+        _query.value.takeIf { it.isNotBlank() }?.let { search(it) }
+      }
     }
 
     fun toggleFavorite(id: String) = toggleFavoriteAndAnnounce(id, favoritesPreferences, announcements)
 
+    private suspend fun search(value: String) {
+      val libraryId = preferences.getPreferredLibrary()?.id
+
+      _state.value =
+        when {
+          libraryId == null -> {
+            SearchUiState.Error
+          }
+
+          indexedLibraryId() == null -> {
+            searchState(value, mediaChannel.searchBooks(libraryId, value, SERVER_SEARCH_LIMIT))
+          }
+
+          else -> {
+            when (val index = searchIndexRepository.state.value) {
+              is SearchIndexState.Ready -> {
+                indexedSearchState(value, withContext(computation) { searchIndex(index.entries, value, DISPLAY_LIMIT) })
+              }
+
+              is SearchIndexState.Building -> {
+                SearchUiState.Preparing(quarter(index.percent))
+              }
+
+              SearchIndexState.Missing -> {
+                SearchUiState.Preparing(0)
+              }
+
+              // the index could not be built (offline, server error): ask the server instead
+              SearchIndexState.Failed -> {
+                searchState(value, mediaChannel.searchBooks(libraryId, value, SERVER_SEARCH_LIMIT))
+              }
+            }
+          }
+        }
+    }
+
+    /** The books library searched on the index; null for podcasts and in "Downloaded only". */
+    private fun indexedLibraryId(): String? =
+      preferences
+        .getPreferredLibrary()
+        ?.takeIf { it.type == LibraryType.LIBRARY && preferences.isForceCache().not() }
+        ?.id
+
     private companion object {
       const val SEARCH_DEBOUNCE_MILLIS = 300L
-      const val SEARCH_LIMIT = 50
+      const val SERVER_SEARCH_LIMIT = 50
+      const val DISPLAY_LIMIT = 200
     }
   }
 
-/** The state a finished search lands in: results, nothing found for [query], or a failure. */
+/** The preparation progress by quarters, so it is not re-announced at every page. */
+internal fun quarter(percent: Int): Int = (percent.coerceIn(0, 100) / 25) * 25
+
+/** The state a search on the index lands in: the ranked results, or nothing found. */
+internal fun indexedSearchState(
+  query: String,
+  outcome: SearchOutcome,
+): SearchUiState =
+  when (outcome.total) {
+    0 -> {
+      SearchUiState.Empty(query)
+    }
+
+    else -> {
+      SearchUiState.Results(
+        items =
+          outcome.hits.map { hit ->
+            SearchResultItem(
+              id = hit.entry.id,
+              title = hit.entry.title,
+              author = hit.entry.author,
+              matchField = hit.field.takeIf { it != MatchField.TITLE },
+              matchText = hit.fieldText.takeIf { hit.field != MatchField.TITLE },
+            )
+          },
+        total = outcome.total,
+      )
+    }
+  }
+
+/** The state a server (or downloaded-only) search lands in: results, nothing found, or a failure. */
 internal fun searchState(
   query: String,
   result: OperationResult<List<Book>>,
@@ -104,8 +237,16 @@ internal fun searchState(
   result.fold(
     onSuccess = { books ->
       when (books.isEmpty()) {
-        true -> SearchUiState.Empty(query)
-        false -> SearchUiState.Results(books.map { HomeShelfItem(id = it.id, title = it.title, author = it.author) })
+        true -> {
+          SearchUiState.Empty(query)
+        }
+
+        false -> {
+          SearchUiState.Results(
+            items = books.map { SearchResultItem(id = it.id, title = it.title, author = it.author) },
+            total = books.size,
+          )
+        }
       }
     },
     onFailure = { SearchUiState.Error },

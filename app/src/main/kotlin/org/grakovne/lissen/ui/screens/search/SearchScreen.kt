@@ -18,6 +18,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -38,7 +39,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.grakovne.lissen.R
+import org.grakovne.lissen.content.search.MatchField
 import org.grakovne.lissen.ui.navigation.AppNavigationService
+import org.grakovne.lissen.viewmodel.SearchResultItem
 import org.grakovne.lissen.viewmodel.SearchUiState
 import org.grakovne.lissen.viewmodel.SearchViewModel
 
@@ -88,14 +91,21 @@ fun SearchScreen(
 
     SearchStatus(state = state)
 
+    // The index is refreshed by itself (new books at each visit, everything once a day on
+    // Wi-Fi); this forces a full rebuild, e.g. after editing books on the server.
+    if (viewModel.usesSearchIndex() && state !is SearchUiState.Preparing) {
+      TextButton(onClick = viewModel::rebuildIndex) {
+        Text(stringResource(R.string.search_rebuild_index))
+      }
+    }
+
     val results = (state as? SearchUiState.Results)?.items.orEmpty()
 
     if (results.isNotEmpty()) {
       LazyColumn(modifier = Modifier.fillMaxSize()) {
         items(results, key = { it.id }) { book ->
           SearchResultRow(
-            title = book.title,
-            author = book.author,
+            item = book,
             isFavorite = favorites.contains(book.id),
             onClick = { navController.showPlayer(book.id, book.title, null) },
             onToggleFavorite = { viewModel.toggleFavorite(book.id) },
@@ -118,7 +128,8 @@ private fun SearchStatus(state: SearchUiState) {
     when (state) {
       SearchUiState.Idle -> stringResource(R.string.search_empty_hint)
       SearchUiState.Loading -> ""
-      is SearchUiState.Results -> pluralStringResource(R.plurals.search_results_count, state.items.size, state.items.size)
+      is SearchUiState.Preparing -> stringResource(R.string.search_preparing, state.percent)
+      is SearchUiState.Results -> resultsSummary(state)
       is SearchUiState.Empty -> stringResource(R.string.search_no_results, state.query)
       SearchUiState.Error -> stringResource(R.string.search_failed)
     }
@@ -150,14 +161,38 @@ private fun SearchStatus(state: SearchUiState) {
   }
 }
 
+/** "58 results", and when more matched than shown, "(first 200 shown)". */
+@Composable
+private fun resultsSummary(state: SearchUiState.Results): String {
+  val count = pluralStringResource(R.plurals.search_results_count, state.total, state.total)
+
+  return when (state.total > state.items.size) {
+    true -> "$count (${stringResource(R.string.search_results_shown_first, state.items.size)})"
+    false -> count
+  }
+}
+
 @Composable
 private fun SearchResultRow(
-  title: String,
-  author: String?,
+  item: SearchResultItem,
   isFavorite: Boolean,
   onClick: () -> Unit,
   onToggleFavorite: () -> Unit,
 ) {
+  val title = item.title
+  val author = item.author
+  // why the book is listed when the title does not say it ("Author: Jodi Taylor")
+  val reason =
+    item.matchText?.let { text ->
+      when (item.matchField) {
+        MatchField.AUTHOR -> stringResource(R.string.search_match_author, text)
+        MatchField.SERIES -> stringResource(R.string.search_match_series, text)
+        MatchField.NARRATOR -> stringResource(R.string.search_match_narrator, text)
+        MatchField.SUBTITLE -> stringResource(R.string.search_match_subtitle, text)
+        MatchField.TITLE, null -> null
+      }
+    }
+
   val favoriteActionLabel =
     stringResource(
       if (isFavorite) R.string.home_action_remove_favorite else R.string.home_action_add_favorite,
@@ -188,6 +223,15 @@ private fun SearchResultRow(
       Text(
         text = it,
         style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+      )
+    }
+    // the author is already on the line above: only say other reasons
+    reason?.takeIf { item.matchField != MatchField.AUTHOR }?.let {
+      Text(
+        text = it,
+        style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
       )

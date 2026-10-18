@@ -256,6 +256,13 @@
     <string name="search_no_results">Aucun résultat pour « %1$s »</string>
     <string name="search_failed">La recherche a échoué. Vérifiez votre connexion.</string>
     <string name="search_in_library">Recherche dans : %1$s</string>
+    <string name="search_preparing">Préparation de la recherche, %1$d %%</string>
+    <string name="search_results_shown_first">%1$d premiers affichés</string>
+    <string name="search_match_author">Auteur : %1$s</string>
+    <string name="search_match_series">Série : %1$s</string>
+    <string name="search_match_narrator">Narrateur : %1$s</string>
+    <string name="search_match_subtitle">Sous-titre : %1$s</string>
+    <string name="search_rebuild_index">Mettre à jour l\'index de recherche</string>
     <string name="announcement_search_index_updated">Index de recherche mis à jour : %1$d livres</string>
     <string name="announcement_search_index_failed">Impossible de mettre à jour l\'index de recherche</string>
     <string name="a11y_chapter_playing">En cours de lecture</string>

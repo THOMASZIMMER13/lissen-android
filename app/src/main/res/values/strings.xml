@@ -346,6 +346,13 @@
     <string name="search_no_results">No results for “%1$s”</string>
     <string name="search_failed">Search failed. Check your connection.</string>
     <string name="search_in_library">Searching in: %1$s</string>
+    <string name="search_preparing">Preparing the search, %1$d%%</string>
+    <string name="search_results_shown_first">first %1$d shown</string>
+    <string name="search_match_author">Author: %1$s</string>
+    <string name="search_match_series">Series: %1$s</string>
+    <string name="search_match_narrator">Narrator: %1$s</string>
+    <string name="search_match_subtitle">Subtitle: %1$s</string>
+    <string name="search_rebuild_index">Update the search index</string>
     <string name="announcement_search_index_updated">Search index updated: %1$d books</string>
     <string name="announcement_search_index_failed">Unable to update the search index</string>
     <string name="a11y_chapter_playing">Now playing</string>
