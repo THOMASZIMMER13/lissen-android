@@ -262,6 +262,9 @@
     <string name="login_cleartext_warning">Connexion non chiffrée : votre mot de passe circulera en clair sur Internet. Utilisez https:// si votre serveur le permet.</string>
     <string name="announcement_session_expired">Session expirée. Reconnectez-vous pour synchroniser votre progression.</string>
     <string name="announcement_downloads_cancelled">Téléchargements annulés</string>
+    <string name="a11y_refresh_home">Actualiser l\'accueil</string>
+    <string name="announcement_home_refreshed">Accueil actualisé</string>
+    <string name="announcement_home_refresh_failed">Impossible d\'actualiser l\'accueil</string>
     <string name="announcement_book_finished">Livre terminé</string>
     <string name="announcement_episode_finished">Épisode terminé</string>
     <string name="export_config_include_custom_headers">Inclure les en-têtes personnalisés (ils peuvent contenir des secrets, et le fichier n\'est pas chiffré)</string>

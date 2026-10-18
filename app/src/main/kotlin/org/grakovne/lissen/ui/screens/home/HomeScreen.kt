@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,6 +55,7 @@ fun HomeScreen(
   viewModel: HomeViewModel = hiltViewModel(),
   cachingModelView: CachingModelView = hiltViewModel(),
 ) {
+  // Each time the tab is shown; a no-op while the last successful load is still fresh.
   LaunchedEffect(Unit) { viewModel.refresh() }
 
   val continueListening by viewModel.continueListening.collectAsStateWithLifecycle()
@@ -88,6 +90,14 @@ fun HomeScreen(
               .semantics { heading() },
         )
 
+        // A button rather than pull-to-refresh, which TalkBack users cannot rely on.
+        IconButton(onClick = { viewModel.refresh(force = true) }) {
+          Icon(
+            imageVector = Icons.Outlined.Refresh,
+            contentDescription = stringResource(R.string.a11y_refresh_home),
+          )
+        }
+
         IconButton(onClick = { navController.showSettings() }) {
           Icon(
             imageVector = Icons.Outlined.Settings,
@@ -99,7 +109,7 @@ fun HomeScreen(
 
     if (loadFailed && loading.not()) {
       item(key = "home_error") {
-        HomeLoadError(onRetry = { viewModel.refresh() })
+        HomeLoadError(onRetry = { viewModel.refresh(force = true) })
       }
     } else if (isEmpty) {
       item(key = "home_status") {

@@ -344,6 +344,9 @@
     <string name="login_cleartext_warning">Unencrypted connection: your password will travel in clear text over the internet. Use https:// if your server supports it.</string>
     <string name="announcement_session_expired">Session expired. Sign in again to sync your progress.</string>
     <string name="announcement_downloads_cancelled">Downloads cancelled</string>
+    <string name="a11y_refresh_home">Refresh Home</string>
+    <string name="announcement_home_refreshed">Home refreshed</string>
+    <string name="announcement_home_refresh_failed">Unable to refresh Home</string>
     <string name="announcement_book_finished">Book finished</string>
     <string name="announcement_episode_finished">Episode finished</string>
     <string name="export_config_include_custom_headers">Include custom headers (they may contain secrets, and the file is not encrypted)</string>

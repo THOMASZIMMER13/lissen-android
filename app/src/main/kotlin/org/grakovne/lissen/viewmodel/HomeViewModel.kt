@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import org.grakovne.lissen.R
 import org.grakovne.lissen.common.announcement.AnnouncementBus
 import org.grakovne.lissen.common.announcement.toggleFavoriteAndAnnounce
 import org.grakovne.lissen.content.LissenMediaProvider
@@ -53,6 +54,16 @@ class HomeViewModel
     private val _loadFailed = MutableStateFlow(false)
     val loadFailed: StateFlow<Boolean> = _loadFailed.asStateFlow()
 
+    // Milliseconds on a monotonic clock; replaceable in tests.
+    internal var clock: () -> Long = { System.nanoTime() / 1_000_000 }
+
+    private var lastSuccessAt: Long? = null
+    private var lastLibraryId: String? = null
+
+    // Favorites already resolved, so adding or removing one does not fetch all the others again.
+    // Declared before `init`: the collection below may run at once and needs it initialised.
+    private val resolvedFavorites = mutableMapOf<String, HomeShelfItem>()
+
     init {
       // Keep the resolved favorites shelf in sync as favorites are added/removed.
       viewModelScope.launch {
@@ -60,8 +71,25 @@ class HomeViewModel
       }
     }
 
-    fun refresh() {
+    /**
+     * Reloads the shelves. The screen calls it each time the tab is shown; within
+     * [HOME_FRESHNESS_MS] of a successful load (same library) that is a no-op, so switching tabs
+     * back and forth no longer hits the server. [force] (the Refresh button, Retry) always
+     * reloads, and says the outcome, since the listener asked for it.
+     */
+    fun refresh(force: Boolean = false) {
       val libraryId = preferences.getPreferredLibrary()?.id ?: return
+
+      val needed =
+        shouldRefresh(
+          lastSuccessAt = lastSuccessAt.takeIf { libraryId == lastLibraryId },
+          now = clock(),
+          lastFailed = _loadFailed.value,
+          loading = _loading.value,
+          force = force,
+        )
+      if (needed.not()) return
+
       // A single coroutine so `loading` flips to false only once both shelves are resolved,
       // which drives the polite "loading" announcement for screen readers.
       viewModelScope.launch {
@@ -96,16 +124,36 @@ class HomeViewModel
             ).awaitAll()
           }
 
-        _loadFailed.value = results.any { it.not() }
+        val failed = results.any { it.not() }
+        _loadFailed.value = failed
+        if (failed.not()) {
+          lastSuccessAt = clock()
+          lastLibraryId = libraryId
+        }
         _loading.value = false
+
+        if (force) {
+          announcements.announce(
+            when (failed) {
+              true -> R.string.announcement_home_refresh_failed
+              false -> R.string.announcement_home_refreshed
+            },
+          )
+        }
       }
     }
 
-    /** Resolves every favorite concurrently, keeping the user's order and skipping failures. */
+    /**
+     * Keeps the favorites shelf in the user's order. Only favorites not resolved yet are fetched
+     * (concurrently); removed ones are dropped locally; a failed fetch is retried next time.
+     */
     private suspend fun resolveFavorites(ids: Set<String>) {
-      _favoriteBooks.value =
+      resolvedFavorites.keys.retainAll(ids)
+
+      val missing = ids - resolvedFavorites.keys
+      val fetched =
         coroutineScope {
-          ids
+          missing
             .map { id ->
               async {
                 mediaChannel
@@ -118,6 +166,9 @@ class HomeViewModel
             }.awaitAll()
             .filterNotNull()
         }
+      fetched.forEach { resolvedFavorites[it.id] = it }
+
+      _favoriteBooks.value = ids.mapNotNull { resolvedFavorites[it] }
     }
 
     fun toggleFavorite(id: String) = toggleFavoriteAndAnnounce(id, favoritesPreferences, announcements)
@@ -126,6 +177,29 @@ class HomeViewModel
     fun download(id: String) {
       viewModelScope.launch { downloadStarter.quickDownload(id) }
     }
+  }
+
+/** How long a successful Home load stays fresh enough to skip reloading on a tab switch. */
+internal const val HOME_FRESHNESS_MS = 60_000L
+
+/**
+ * Whether Home should reload: never on top of a load in progress; always when asked, after a
+ * failure, the first time or for another library; otherwise once the last success is older
+ * than [HOME_FRESHNESS_MS]. [lastSuccessAt] is null when there was none for this library.
+ */
+internal fun shouldRefresh(
+  lastSuccessAt: Long?,
+  now: Long,
+  lastFailed: Boolean,
+  loading: Boolean,
+  force: Boolean,
+): Boolean =
+  when {
+    loading -> false
+    force -> true
+    lastFailed -> true
+    lastSuccessAt == null -> true
+    else -> now - lastSuccessAt >= HOME_FRESHNESS_MS
   }
 
 /** Minimal display model shared by the Home shelves. */
