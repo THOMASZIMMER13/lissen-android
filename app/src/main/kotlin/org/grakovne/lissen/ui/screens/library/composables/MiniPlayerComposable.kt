@@ -58,6 +58,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.request.ImageRequest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import org.grakovne.lissen.R
 import org.grakovne.lissen.common.snapProgress
 import org.grakovne.lissen.common.withHaptic
@@ -232,16 +234,25 @@ private fun PlaybackProgressButton(
   onClick: () -> Unit,
 ) {
   val isPlaying by playerViewModel.isPlaying.collectAsState()
-  val totalPosition by playerViewModel.totalPosition.collectAsState()
 
   val totalDuration = remember(book.id) { book.chapters.sumOf { it.duration } }
 
-  val progress =
-    calculateProgress(
-      libraryType = libraryType,
-      totalPosition = totalPosition,
-      totalDuration = totalDuration,
-    )
+  // The ring only moves by snapped steps: recompose when the visible progress changes, not at
+  // every 500 ms position tick.
+  val progressFlow =
+    remember(book.id, libraryType, totalDuration) {
+      playerViewModel.totalPosition
+        .map { calculateProgress(libraryType = libraryType, totalPosition = it, totalDuration = totalDuration) }
+        .distinctUntilChanged()
+    }
+  val progress by progressFlow.collectAsState(
+    initial =
+      calculateProgress(
+        libraryType = libraryType,
+        totalPosition = playerViewModel.totalPosition.value,
+        totalDuration = totalDuration,
+      ),
+  )
 
   PlaybackButton(
     isPlaying = isPlaying,

@@ -35,6 +35,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.grakovne.lissen.R
 import org.grakovne.lissen.content.cache.persistent.CacheState
@@ -67,8 +69,18 @@ fun NavigationBarComposable(
   val hasEpisodes = book.chapters.isNotEmpty()
 
   val isMetadataCached by remember(book.id) { contentCachingModelView.provideCacheState(book.id) }.collectAsState(initial = false)
-  val totalPosition by playerViewModel.totalPosition.collectAsState()
-  val remainingChapters = (book.chapters.size - calculateChapterIndex(book, totalPosition)).coerceAtLeast(1)
+  // Only the chapter matters here: derived from the position, so this whole bar recomposes at
+  // a chapter change rather than at every 500 ms position tick.
+  val chapterIndexFlow =
+    remember(book) {
+      playerViewModel.totalPosition
+        .map { calculateChapterIndex(book, it) }
+        .distinctUntilChanged()
+    }
+  val chapterIndex by chapterIndexFlow.collectAsState(
+    initial = calculateChapterIndex(book, playerViewModel.totalPosition.value),
+  )
+  val remainingChapters = (book.chapters.size - chapterIndex).coerceAtLeast(1)
 
   var playbackSpeedExpanded by remember { mutableStateOf(false) }
   var timerExpanded by remember { mutableStateOf(false) }

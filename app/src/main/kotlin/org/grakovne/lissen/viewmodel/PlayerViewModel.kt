@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.grakovne.lissen.common.EpisodeOrderingConfiguration
@@ -46,6 +47,12 @@ class PlayerViewModel
 
     val currentChapterDuration: StateFlow<Double> = mediaRepository.currentChapterDuration
     val totalPosition: StateFlow<Double> = mediaRepository.totalPosition
+
+    /**
+     * The position to the whole second, emitted only when that second changes: for what shows a
+     * time to the second, at half the rate of [totalPosition] (published every 500 ms).
+     */
+    fun wholeSecondPosition(): Flow<Int> = totalPosition.map { it.toInt() }.distinctUntilChanged()
 
     val timerOption: StateFlow<TimerOption?> = mediaRepository.timerOption
     val timerRemaining: StateFlow<Long?> = mediaRepository.timerRemaining

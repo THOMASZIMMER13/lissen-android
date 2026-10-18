@@ -50,12 +50,15 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import org.grakovne.lissen.R
 import org.grakovne.lissen.common.buildBookmarkTitle
 import org.grakovne.lissen.common.withHaptic
 import org.grakovne.lissen.ui.components.LissenModalBottomSheet
 import org.grakovne.lissen.ui.extensions.formatTime
 import org.grakovne.lissen.viewmodel.PlayerViewModel
+import kotlin.math.floor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,7 +72,6 @@ fun BookmarksComposable(
   val createBookmarkFocusRequester = remember { FocusRequester() }
 
   val currentPlayingItem by playerViewModel.book.collectAsState()
-  val currentPosition by playerViewModel.currentChapterPosition.collectAsState()
   val currentTrackIndex by playerViewModel.currentChapterIndex.collectAsState()
   val bookmarks by playerViewModel.bookmarks.collectAsState()
 
@@ -139,7 +141,16 @@ fun BookmarksComposable(
       ) {
         item {
           val chapterTitle = currentChapterTitle ?: return@item
-          val position = currentPosition
+
+          // Read here, in this row only, and to the second: the rest of the sheet does not
+          // recompose with the 500 ms position ticks.
+          val positionFlow =
+            remember(playerViewModel) {
+              playerViewModel.currentChapterPosition
+                .map { floor(it) }
+                .distinctUntilChanged()
+            }
+          val position by positionFlow.collectAsState(initial = floor(playerViewModel.currentChapterPosition.value))
 
           BookmarkRow(
             title = stringResource(R.string.bookmarks_create_bookmark),

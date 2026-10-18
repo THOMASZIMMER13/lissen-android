@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.text.HtmlCompat
+import kotlinx.coroutines.flow.Flow
 import org.grakovne.lissen.R
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.LibraryType
@@ -62,7 +63,9 @@ fun MediaDetailComposable(
   settingsViewModel: SettingsViewModel,
   navController: AppNavigationService,
 ) {
-  val totalPosition by playingViewModel.totalPosition.collectAsState()
+  // The position ticks every 500 ms: only the two small pieces below that show it read it, to
+  // the second, so the rest of this sheet does not recompose with it.
+  val positionSeconds = remember(playingViewModel) { playingViewModel.wholeSecondPosition() }
   val totalDuration = playingBook?.chapters?.sumOf { it.duration }
   val preferredLibrary by settingsViewModel.preferredLibrary.collectAsState()
   val libraryType = playingBook?.libraryType ?: preferredLibrary?.type ?: LibraryType.UNKNOWN
@@ -173,10 +176,10 @@ fun MediaDetailComposable(
               textValue = it.toInt().formatTime(),
             )
 
-            InfoRow(
-              icon = Icons.Filled.HourglassEmpty,
-              label = stringResource(R.string.playing_item_details_time_remaining),
-              textValue = (it - totalPosition).toInt().formatTime(),
+            RemainingTimeInfoRow(
+              totalDuration = it,
+              positionSeconds = positionSeconds,
+              initialSeconds = playingViewModel.totalPosition.value.toInt(),
             )
           }
         }
@@ -205,29 +208,11 @@ fun MediaDetailComposable(
       }
 
       if (null != totalDuration && libraryType == LibraryType.LIBRARY) {
-        Box(
-          modifier =
-            Modifier
-              .fillMaxWidth()
-              .padding(vertical = 16.dp, horizontal = 16.dp)
-              .height(1.dp)
-              .alpha(0.3f),
-        ) {
-          Box(
-            modifier =
-              Modifier
-                .fillMaxSize()
-                .background(colorScheme.onSurface.copy(alpha = 0.2f)),
-          )
-          Box(
-            modifier =
-              Modifier
-                .fillMaxHeight()
-                .fillMaxWidth((totalPosition / totalDuration).toFloat())
-                .background(colorScheme.primary)
-                .alpha(0.3f),
-          )
-        }
+        ListeningProgressDivider(
+          totalDuration = totalDuration,
+          positionSeconds = positionSeconds,
+          initialSeconds = playingViewModel.totalPosition.value.toInt(),
+        )
       } else {
         HorizontalDivider(
           modifier =
@@ -253,5 +238,55 @@ fun MediaDetailComposable(
           )
         }
     }
+  }
+}
+
+/** "Time remaining", the only line of the details that follows the playback position. */
+@Composable
+private fun RemainingTimeInfoRow(
+  totalDuration: Double,
+  positionSeconds: Flow<Int>,
+  initialSeconds: Int,
+) {
+  val position by positionSeconds.collectAsState(initial = initialSeconds)
+
+  InfoRow(
+    icon = Icons.Filled.HourglassEmpty,
+    label = stringResource(R.string.playing_item_details_time_remaining),
+    textValue = (totalDuration - position).toInt().formatTime(),
+  )
+}
+
+/** The thin divider that doubles as a listening progress bar. */
+@Composable
+private fun ListeningProgressDivider(
+  totalDuration: Double,
+  positionSeconds: Flow<Int>,
+  initialSeconds: Int,
+) {
+  val position by positionSeconds.collectAsState(initial = initialSeconds)
+
+  Box(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .padding(vertical = 16.dp, horizontal = 16.dp)
+        .height(1.dp)
+        .alpha(0.3f),
+  ) {
+    Box(
+      modifier =
+        Modifier
+          .fillMaxSize()
+          .background(colorScheme.onSurface.copy(alpha = 0.2f)),
+    )
+    Box(
+      modifier =
+        Modifier
+          .fillMaxHeight()
+          .fillMaxWidth((position / totalDuration).toFloat().coerceIn(0f, 1f))
+          .background(colorScheme.primary)
+          .alpha(0.3f),
+    )
   }
 }
