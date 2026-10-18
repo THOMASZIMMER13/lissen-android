@@ -24,6 +24,7 @@ import org.grakovne.lissen.domain.PagedItems
 import org.grakovne.lissen.domain.PlaybackProgress
 import org.grakovne.lissen.domain.PlaybackSession
 import org.grakovne.lissen.domain.RecentBook
+import org.grakovne.lissen.domain.SearchIndexPage
 import org.grakovne.lissen.domain.UserAccount
 import org.grakovne.lissen.persistence.preferences.LibraryPreferences
 import org.grakovne.lissen.playback.service.calculateChapterIndex
@@ -168,6 +169,14 @@ class LissenMediaProvider
 
     suspend fun fetchRecentlyAddedBooks(libraryId: String): OperationResult<List<Book>> =
       providePreferredChannel().fetchRecentlyAddedBooks(libraryId)
+
+    /** A page of the library's books for the in-app search index (always from the server). */
+    suspend fun fetchSearchIndexPage(
+      libraryId: String,
+      pageSize: Int,
+      pageNumber: Int,
+      newestFirst: Boolean = false,
+    ): OperationResult<SearchIndexPage> = providePreferredChannel().fetchSearchIndexPage(libraryId, pageSize, pageNumber, newestFirst)
 
     suspend fun searchBooks(
       libraryId: String,

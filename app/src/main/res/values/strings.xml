@@ -346,6 +346,8 @@
     <string name="search_no_results">No results for “%1$s”</string>
     <string name="search_failed">Search failed. Check your connection.</string>
     <string name="search_in_library">Searching in: %1$s</string>
+    <string name="announcement_search_index_updated">Search index updated: %1$d books</string>
+    <string name="announcement_search_index_failed">Unable to update the search index</string>
     <string name="a11y_chapter_playing">Now playing</string>
     <string name="a11y_chapter_finished">Finished</string>
     <string name="a11y_play_chapter">Play</string>

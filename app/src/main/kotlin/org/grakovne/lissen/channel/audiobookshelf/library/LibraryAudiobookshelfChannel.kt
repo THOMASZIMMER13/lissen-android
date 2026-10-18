@@ -33,6 +33,8 @@ import org.grakovne.lissen.domain.LibraryEntry
 import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.domain.PagedItems
 import org.grakovne.lissen.domain.PlaybackSession
+import org.grakovne.lissen.domain.SearchEntry
+import org.grakovne.lissen.domain.SearchIndexPage
 import org.grakovne.lissen.persistence.preferences.LibraryPreferences
 import timber.log.Timber
 import javax.inject.Inject
@@ -192,6 +194,41 @@ class LibraryAudiobookshelfChannel
                 author = entity.media?.metadata?.authorName ?: entity.media?.metadata?.author,
               )
             }.orEmpty()
+        }
+
+    override suspend fun fetchSearchIndexPage(
+      libraryId: String,
+      pageSize: Int,
+      pageNumber: Int,
+      newestFirst: Boolean,
+    ): OperationResult<SearchIndexPage> =
+      dataRepository
+        .fetchLibraryItems(
+          libraryId = libraryId,
+          pageSize = pageSize,
+          pageNumber = pageNumber,
+          sort = if (newestFirst) "addedAt" else "media.metadata.title",
+          direction = if (newestFirst) "1" else "0",
+          // every book: the user's library filters (hide finished...) must not hide search results
+          filter = null,
+        ).map { response ->
+          SearchIndexPage(
+            total = response.total,
+            entries =
+              response.results.mapNotNull { item ->
+                val metadata = item.media.metadata
+                metadata.title?.let { title ->
+                  SearchEntry(
+                    id = item.id,
+                    title = title,
+                    subtitle = metadata.subtitle,
+                    author = metadata.authorName,
+                    narrator = metadata.narratorName,
+                    series = metadata.seriesName,
+                  )
+                }
+              },
+          )
         }
 
     override suspend fun searchBooks(
