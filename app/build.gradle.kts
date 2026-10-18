@@ -30,6 +30,19 @@ configure<EasyLauncherExtension> {
       ),
     )
   }
+  // A green ribbon tells the preview build apart on the launcher, next to any other install.
+  buildTypes.register("preview") {
+    filters(
+      chromeLike(
+        mapOf(
+          "label" to "PREVIEW",
+          "ribbonColor" to "#2E7D32",
+          "labelColor" to "#FFFFFF",
+          "labelPadding" to 15,
+        ),
+      ),
+    )
+  }
 }
 
 kotlinter {
@@ -103,6 +116,22 @@ android {
         }
       }
     }
+
+    // A fixed key for preview builds (PREVIEW_* properties, from the CI secrets): each preview
+    // then installs over the previous one and keeps its data. Without it, the throwaway debug
+    // key of each CI runner is used and a new preview needs the previous one uninstalled.
+    if (project.hasProperty("PREVIEW_STORE_FILE")) {
+      signingConfigs {
+        create("preview") {
+          storeFile = file(project.property("PREVIEW_STORE_FILE")!!)
+          storePassword = project.property("PREVIEW_STORE_PASSWORD") as String?
+          keyAlias = project.property("PREVIEW_KEY_ALIAS") as String?
+          keyPassword = project.property("PREVIEW_KEY_PASSWORD") as String?
+          enableV1Signing = true
+          enableV2Signing = true
+        }
+      }
+    }
   }
   
   
@@ -131,6 +160,22 @@ android {
       isDebuggable = true
       enableUnitTestCoverage = true
       enableAndroidTestCoverage = true
+    }
+    // The build to try new versions with: its own id and name ("Lissen Access (aperçu)",
+    // src/preview), so it installs next to an earlier debug build or a release instead of
+    // replacing it. Declared after `debug`, which it starts from.
+    create("preview") {
+      initWith(getByName("debug"))
+      applicationIdSuffix = ".preview"
+      versionNameSuffix = " (APERÇU)"
+      matchingFallbacks.add("debug")
+      enableUnitTestCoverage = false
+      enableAndroidTestCoverage = false
+      signingConfig =
+        when (project.hasProperty("PREVIEW_STORE_FILE")) {
+          true -> signingConfigs.getByName("preview")
+          false -> signingConfigs.getByName("debug")
+        }
     }
   }
   

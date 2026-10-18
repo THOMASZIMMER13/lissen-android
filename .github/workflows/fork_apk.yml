@@ -41,15 +41,39 @@ jobs:
       - name: Set short commit id
         run: echo "short_sha=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
 
-      # Debug APK: always built, installable as "Lissen Access (DEBUG)" next to the official app.
-      - name: Build debug APK
-        run: ./gradlew :app:assembleDebug -Proom.schemaLocation=$GITHUB_WORKSPACE/app/schemas
+      # Preview APK: always built, installable as "Lissen Access (aperçu)" next to any other
+      # install (its own application id). Signed with the fixed preview key when the PREVIEW_*
+      # secrets exist (Settings > Secrets and variables > Actions: PREVIEW_KEYSTORE_BASE64, the
+      # .jks file in base64, PREVIEW_STORE_PASSWORD, PREVIEW_KEY_ALIAS, PREVIEW_KEY_PASSWORD), so
+      # a new preview installs over the previous one and keeps its data; otherwise with the
+      # runner's throwaway debug key, and the previous preview must be uninstalled first.
+      - name: Build preview APK
+        env:
+          PREVIEW_KEYSTORE_BASE64: ${{ secrets.PREVIEW_KEYSTORE_BASE64 }}
+          PREVIEW_STORE_PASSWORD: ${{ secrets.PREVIEW_STORE_PASSWORD }}
+          PREVIEW_KEY_ALIAS: ${{ secrets.PREVIEW_KEY_ALIAS }}
+          PREVIEW_KEY_PASSWORD: ${{ secrets.PREVIEW_KEY_PASSWORD }}
+        run: |
+          args=("-Proom.schemaLocation=$GITHUB_WORKSPACE/app/schemas")
+          if [ -n "$PREVIEW_KEYSTORE_BASE64" ]; then
+            echo "$PREVIEW_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/preview.jks"
+            args+=(
+              "-PPREVIEW_STORE_FILE=$RUNNER_TEMP/preview.jks"
+              "-PPREVIEW_STORE_PASSWORD=$PREVIEW_STORE_PASSWORD"
+              "-PPREVIEW_KEY_ALIAS=$PREVIEW_KEY_ALIAS"
+              "-PPREVIEW_KEY_PASSWORD=$PREVIEW_KEY_PASSWORD"
+            )
+          else
+            echo "No preview signing secrets: signed with a throwaway key (uninstall the previous preview first)."
+          fi
+          ./gradlew :app:assemblePreview "${args[@]}"
+          rm -f "$RUNNER_TEMP/preview.jks"
 
-      - name: Upload debug APK
+      - name: Upload preview APK
         uses: actions/upload-artifact@v5
         with:
-          name: lissen-access-debug-${{ env.short_sha }}
-          path: app/build/outputs/apk/debug/*.apk
+          name: lissen-access-preview-${{ env.short_sha }}
+          path: app/build/outputs/apk/preview/*.apk
 
       # Room writes the exported schema of a new database version during the build; it is
       # published so the JSON can be committed (migration tests read it).
@@ -93,7 +117,8 @@ jobs:
           path: app/build/outputs/apk/release/*.apk
 
       # Runs after the APK upload so a failing test never hides the APK, while still marking
-      # the run as failed.
+      # the run as failed. On the debug variant: unit tests are only generated for the tested
+      # build type (AGP 9 default), so the preview build type has none of its own.
       - name: Run unit tests
         run: ./gradlew :app:testDebugUnitTest -Proom.schemaLocation=$GITHUB_WORKSPACE/app/schemas
 
