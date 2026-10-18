@@ -42,4 +42,6 @@ data class LibraryMetadata(
   val subtitle: String?,
   val seriesName: String?,
   val authorName: String?,
+  // searched by the library search index; absent from some responses
+  val narratorName: String? = null,
 )
