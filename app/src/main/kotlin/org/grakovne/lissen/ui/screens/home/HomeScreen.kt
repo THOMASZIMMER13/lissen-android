@@ -64,6 +64,7 @@ fun HomeScreen(
   val newBooks by viewModel.newBooks.collectAsStateWithLifecycle()
   val loading by viewModel.loading.collectAsStateWithLifecycle()
   val loadFailed by viewModel.loadFailed.collectAsStateWithLifecycle()
+  val offline by viewModel.offline.collectAsStateWithLifecycle()
 
   val isEmpty = continueListening.isEmpty() && newBooks.isEmpty() && favoriteBooks.isEmpty()
 
@@ -107,11 +108,22 @@ fun HomeScreen(
       }
     }
 
+    // Without the server, Home shows the downloaded books; this says so and offers to retry.
+    // Not a live region: the switch is announced once by the view model.
+    if (offline) {
+      item(key = "home_offline") {
+        HomeOfflineBanner(
+          nothingDownloaded = isEmpty,
+          onRetry = { viewModel.refresh(force = true) },
+        )
+      }
+    }
+
     if (loadFailed && loading.not()) {
       item(key = "home_error") {
         HomeLoadError(onRetry = { viewModel.refresh(force = true) })
       }
-    } else if (isEmpty) {
+    } else if (isEmpty && offline.not()) {
       item(key = "home_status") {
         // Polite live region: announces "Loading…" then the content once it arrives, so a
         // screen-reader user is not left in silence while the shelves are being fetched.
@@ -155,7 +167,8 @@ fun HomeScreen(
     if (newBooks.isNotEmpty()) {
       item(key = "section_new") {
         SectionHeader(
-          title = stringResource(R.string.home_section_new),
+          // offline, this shelf holds every downloaded book instead of the recently added ones
+          title = stringResource(if (offline) R.string.home_section_downloaded else R.string.home_section_new),
           count = newBooks.size,
         )
       }
@@ -194,6 +207,24 @@ fun HomeScreen(
           onDownload = { viewModel.download(book.id) },
         )
       }
+    }
+  }
+}
+
+/** Home is showing the downloaded books because the server is out of reach. */
+@Composable
+private fun HomeOfflineBanner(
+  nothingDownloaded: Boolean,
+  onRetry: () -> Unit,
+) {
+  Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+    Text(
+      text = stringResource(if (nothingDownloaded) R.string.home_offline_nothing_downloaded else R.string.home_offline_banner),
+      style = MaterialTheme.typography.bodyLarge,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    TextButton(onClick = onRetry) {
+      Text(stringResource(R.string.home_retry))
     }
   }
 }

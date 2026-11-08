@@ -377,6 +377,10 @@
     <string name="a11y_action_clear">clear</string>
     <string name="a11y_action_remove">remove</string>
     <string name="a11y_action_disconnect">sign out</string>
+    <string name="home_offline_banner">Offline: only downloaded books are shown.</string>
+    <string name="home_offline_nothing_downloaded">Offline, and no book is downloaded yet.</string>
+    <string name="home_section_downloaded">Downloaded</string>
+    <string name="announcement_home_offline">Offline: only downloaded books are shown</string>
     <string name="a11y_refresh_home">Refresh Home</string>
     <string name="announcement_home_refreshed">Home refreshed</string>
     <string name="announcement_home_refresh_failed">Unable to refresh Home</string>

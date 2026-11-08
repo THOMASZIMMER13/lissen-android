@@ -54,6 +54,14 @@ class HomeViewModel
     private val _loadFailed = MutableStateFlow(false)
     val loadFailed: StateFlow<Boolean> = _loadFailed.asStateFlow()
 
+    // True when the server could not be reached (no network, server down): Home then shows the
+    // downloaded books instead of an error, and says so.
+    private val _offline = MutableStateFlow(false)
+    val offline: StateFlow<Boolean> = _offline.asStateFlow()
+
+    // the favorites as last set, to show the downloaded ones offline
+    private var favoriteIds: Set<String> = emptySet()
+
     // Milliseconds on a monotonic clock; replaceable in tests.
     internal var clock: () -> Long = { System.nanoTime() / 1_000_000 }
 
@@ -125,22 +133,50 @@ class HomeViewModel
           }
 
         val failed = results.any { it.not() }
-        _loadFailed.value = failed
-        if (failed.not()) {
-          lastSuccessAt = clock()
-          lastLibraryId = libraryId
+        val wasOffline = _offline.value
+
+        when (failed) {
+          // The server did not answer: the downloaded books instead of an error. The next visit
+          // tries the server again (no success is recorded).
+          true -> {
+            showDownloaded(libraryId)
+            _offline.value = true
+            _loadFailed.value = false
+          }
+
+          false -> {
+            _offline.value = false
+            _loadFailed.value = false
+            lastSuccessAt = clock()
+            lastLibraryId = libraryId
+          }
         }
         _loading.value = false
 
-        if (force) {
-          announcements.announce(
-            when (failed) {
-              true -> R.string.announcement_home_refresh_failed
-              false -> R.string.announcement_home_refreshed
-            },
-          )
+        when {
+          // said once when Home switches to the downloaded books, and whenever asked
+          failed && (force || wasOffline.not()) -> announcements.announce(R.string.announcement_home_offline)
+
+          failed.not() && force -> announcements.announce(R.string.announcement_home_refreshed)
         }
       }
+    }
+
+    /**
+     * Home without the server: the downloaded books in progress, every downloaded book (in place
+     * of "recently added"), and the downloaded favorites. Read from the phone only.
+     */
+    private suspend fun showDownloaded(libraryId: String) {
+      _continueListening.value = mediaChannel.fetchDownloadedRecentBooks(libraryId).fold({ it }, { emptyList() })
+
+      val downloaded =
+        mediaChannel
+          .fetchDownloadedBooks(libraryId)
+          .fold({ books -> books.map { HomeShelfItem(id = it.id, title = it.title, author = it.author) } }, { emptyList() })
+      _newBooks.value = downloaded
+
+      val downloadedById = downloaded.associateBy { it.id }
+      _favoriteBooks.value = favoriteIds.mapNotNull { resolvedFavorites[it] ?: downloadedById[it] }
     }
 
     /**
@@ -148,6 +184,7 @@ class HomeViewModel
      * (concurrently); removed ones are dropped locally; a failed fetch is retried next time.
      */
     private suspend fun resolveFavorites(ids: Set<String>) {
+      favoriteIds = ids
       resolvedFavorites.keys.retainAll(ids)
 
       val missing = ids - resolvedFavorites.keys

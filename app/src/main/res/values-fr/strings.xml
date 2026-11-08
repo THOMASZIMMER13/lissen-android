@@ -295,6 +295,10 @@
     <string name="a11y_action_clear">effacer</string>
     <string name="a11y_action_remove">retirer</string>
     <string name="a11y_action_disconnect">se déconnecter</string>
+    <string name="home_offline_banner">Hors ligne : seuls les livres téléchargés sont affichés.</string>
+    <string name="home_offline_nothing_downloaded">Hors ligne, et aucun livre n\'est encore téléchargé.</string>
+    <string name="home_section_downloaded">Téléchargés</string>
+    <string name="announcement_home_offline">Hors ligne : seuls les livres téléchargés sont affichés</string>
     <string name="a11y_refresh_home">Actualiser l\'accueil</string>
     <string name="announcement_home_refreshed">Accueil actualisé</string>
     <string name="announcement_home_refresh_failed">Impossible d\'actualiser l\'accueil</string>

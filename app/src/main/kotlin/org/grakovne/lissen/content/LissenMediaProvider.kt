@@ -170,6 +170,16 @@ class LissenMediaProvider
     suspend fun fetchRecentlyAddedBooks(libraryId: String): OperationResult<List<Book>> =
       providePreferredChannel().fetchRecentlyAddedBooks(libraryId)
 
+    /** The downloaded books of the library in progress: Home's "continue listening" offline. */
+    suspend fun fetchDownloadedRecentBooks(libraryId: String): OperationResult<List<RecentBook>> =
+      localCacheRepository.fetchRecentListenedBooks(libraryId)
+
+    /** Every downloaded book of the library: what Home shows instead of the server's shelves offline. */
+    suspend fun fetchDownloadedBooks(libraryId: String): OperationResult<List<Book>> =
+      localCacheRepository
+        .fetchBooks(libraryId = libraryId, pageSize = DOWNLOADED_BOOKS_LIMIT, pageNumber = 0)
+        .map { it.items }
+
     /** A page of the library's books for the in-app search index (always from the server). */
     suspend fun fetchSearchIndexPage(
       libraryId: String,
@@ -668,5 +678,8 @@ class LissenMediaProvider
     private companion object {
       // 2000-01-01T12:00, deliberately older than any real progress so a merge never prefers it
       private const val FALLBACK_PROGRESS_TIMESTAMP = 946728000000L
+
+      // far beyond any phone's downloads: one query lists them all
+      private const val DOWNLOADED_BOOKS_LIMIT = 10_000
     }
   }

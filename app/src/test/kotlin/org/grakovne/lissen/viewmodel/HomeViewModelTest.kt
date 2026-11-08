@@ -17,6 +17,7 @@ import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.common.announcement.AnnouncementBus
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.content.cache.persistent.DownloadStarter
+import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.Library
 import org.grakovne.lissen.domain.LibraryType
@@ -58,6 +59,8 @@ class HomeViewModelTest {
     coEvery { mediaChannel.fetchRecentListenedBooks(any()) } returns OperationResult.Success(emptyList())
     coEvery { mediaChannel.fetchRecentlyAddedBooks(any()) } returns OperationResult.Success(emptyList())
     coEvery { mediaChannel.fetchBook(any(), any()) } answers { OperationResult.Success(item(firstArg())) }
+    coEvery { mediaChannel.fetchDownloadedRecentBooks(any()) } returns OperationResult.Success(emptyList())
+    coEvery { mediaChannel.fetchDownloadedBooks(any()) } returns OperationResult.Success(emptyList())
 
     viewModel = HomeViewModel(mediaChannel, preferences, favoritesPreferences, announcements, downloadStarter)
     viewModel.clock = { now }
@@ -119,12 +122,12 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `a failed forced reload says so`() {
+    fun `a failed forced reload says Home is offline`() {
       coEvery { mediaChannel.fetchRecentListenedBooks(any()) } returns OperationResult.Error(OperationError.NetworkError)
 
       viewModel.refresh(force = true)
 
-      verify { announcements.announce(R.string.announcement_home_refresh_failed) }
+      verify { announcements.announce(R.string.announcement_home_offline) }
     }
 
     @Test
@@ -132,6 +135,62 @@ class HomeViewModelTest {
       viewModel.refresh()
 
       verify(exactly = 0) { announcements.announce(any(), *anyVararg()) }
+    }
+  }
+
+  @Nested
+  inner class Offline {
+    private val downloaded =
+      listOf(
+        Book(id = "d1", subtitle = null, series = null, title = "Downloaded one", author = "A"),
+        Book(id = "d2", subtitle = null, series = null, title = "Downloaded two", author = "B"),
+      )
+
+    @BeforeEach
+    fun serverOutOfReach() {
+      coEvery { mediaChannel.fetchRecentListenedBooks(any()) } returns OperationResult.Error(OperationError.NetworkError)
+      coEvery { mediaChannel.fetchRecentlyAddedBooks(any()) } returns OperationResult.Error(OperationError.NetworkError)
+      coEvery { mediaChannel.fetchDownloadedBooks("lib") } returns OperationResult.Success(downloaded)
+    }
+
+    @Test
+    fun `without the server Home shows the downloaded books, not an error`() {
+      viewModel.refresh()
+
+      assertTrue(viewModel.offline.value)
+      assertFalse(viewModel.loadFailed.value)
+      assertEquals(listOf("d1", "d2"), viewModel.newBooks.value.map { it.id })
+    }
+
+    @Test
+    fun `the downloaded favorites are shown offline`() {
+      // the server cannot resolve any favorite: they come from the downloads, or not at all
+      coEvery { mediaChannel.fetchBook(any(), any()) } returns OperationResult.Error(OperationError.NetworkError)
+      favorites.value = linkedSetOf("d2", "not-downloaded")
+      assertTrue(viewModel.favoriteBooks.value.isEmpty())
+
+      viewModel.refresh()
+
+      assertEquals(listOf("d2"), viewModel.favoriteBooks.value.map { it.id })
+    }
+
+    @Test
+    fun `the switch to offline is said once, not at every visit`() {
+      viewModel.refresh()
+      viewModel.refresh()
+
+      verify(exactly = 1) { announcements.announce(R.string.announcement_home_offline) }
+    }
+
+    @Test
+    fun `back online, Home leaves the offline mode`() {
+      viewModel.refresh()
+
+      coEvery { mediaChannel.fetchRecentListenedBooks(any()) } returns OperationResult.Success(emptyList())
+      coEvery { mediaChannel.fetchRecentlyAddedBooks(any()) } returns OperationResult.Success(emptyList())
+      viewModel.refresh()
+
+      assertFalse(viewModel.offline.value)
     }
   }
 
