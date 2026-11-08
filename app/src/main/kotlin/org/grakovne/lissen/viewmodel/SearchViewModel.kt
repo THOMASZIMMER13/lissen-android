@@ -17,6 +17,7 @@ import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.common.announcement.AnnouncementBus
 import org.grakovne.lissen.common.announcement.toggleFavoriteAndAnnounce
 import org.grakovne.lissen.content.LissenMediaProvider
+import org.grakovne.lissen.content.cache.persistent.DownloadStarter
 import org.grakovne.lissen.content.search.MatchField
 import org.grakovne.lissen.content.search.SearchIndexRepository
 import org.grakovne.lissen.content.search.SearchIndexState
@@ -80,6 +81,7 @@ class SearchViewModel
     private val favoritesPreferences: FavoritesPreferences,
     private val announcements: AnnouncementBus,
     private val searchIndexRepository: SearchIndexRepository,
+    private val downloadStarter: DownloadStarter,
   ) : ViewModel() {
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
@@ -148,6 +150,11 @@ class SearchViewModel
     }
 
     fun toggleFavorite(id: String) = toggleFavoriteAndAnnounce(id, favoritesPreferences, announcements)
+
+    /** The result's "Download" action, as on Home: a whole book, or a podcast's next episodes. */
+    fun download(id: String) {
+      viewModelScope.launch { downloadStarter.quickDownload(id) }
+    }
 
     private suspend fun search(value: String) {
       val libraryId = preferences.getPreferredLibrary()?.id

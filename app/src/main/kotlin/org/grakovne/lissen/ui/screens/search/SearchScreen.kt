@@ -21,6 +21,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -34,13 +36,18 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import org.grakovne.lissen.R
+import org.grakovne.lissen.content.cache.persistent.CacheState
 import org.grakovne.lissen.content.search.MatchField
+import org.grakovne.lissen.domain.CacheStatus
 import org.grakovne.lissen.ui.navigation.AppNavigationService
+import org.grakovne.lissen.viewmodel.CachingModelView
 import org.grakovne.lissen.viewmodel.SearchResultItem
 import org.grakovne.lissen.viewmodel.SearchUiState
 import org.grakovne.lissen.viewmodel.SearchViewModel
@@ -49,7 +56,11 @@ import org.grakovne.lissen.viewmodel.SearchViewModel
 fun SearchScreen(
   navController: AppNavigationService,
   viewModel: SearchViewModel = hiltViewModel(),
+  cachingModelView: CachingModelView = hiltViewModel(),
 ) {
+  // the downloaded books, one shared query for every result (as on Home)
+  val cachedBookIds by cachingModelView.cachedBookIds.collectAsStateWithLifecycle()
+  val coroutineScope = rememberCoroutineScope()
   val query by viewModel.query.collectAsStateWithLifecycle()
   val state by viewModel.state.collectAsStateWithLifecycle()
   val favorites by viewModel.favorites.collectAsStateWithLifecycle(initialValue = emptySet())
@@ -107,8 +118,12 @@ fun SearchScreen(
           SearchResultRow(
             item = book,
             isFavorite = favorites.contains(book.id),
+            isDownloaded = book.id in cachedBookIds,
+            cachingModelView = cachingModelView,
             onClick = { navController.showPlayer(book.id, book.title, null) },
             onToggleFavorite = { viewModel.toggleFavorite(book.id) },
+            onDownload = { viewModel.download(book.id) },
+            onRemoveDownload = { coroutineScope.launch { cachingModelView.dropCache(book.id) } },
           )
         }
       }
@@ -176,9 +191,27 @@ private fun resultsSummary(state: SearchUiState.Results): String {
 private fun SearchResultRow(
   item: SearchResultItem,
   isFavorite: Boolean,
+  isDownloaded: Boolean,
+  cachingModelView: CachingModelView,
   onClick: () -> Unit,
   onToggleFavorite: () -> Unit,
+  onDownload: () -> Unit,
+  onRemoveDownload: () -> Unit,
 ) {
+  // a download of this book running now, as on Home: its percentage, and no second "Download"
+  val cacheState by remember(item.id) { cachingModelView.getProgress(item.id) }
+    .collectAsStateWithLifecycle(initialValue = CacheState(CacheStatus.Idle))
+  val downloadingPercent =
+    (cacheState.progress.coerceIn(0.0, 1.0) * 100).toInt().takeIf { cacheState.status is CacheStatus.Caching }
+  val downloadText =
+    when {
+      downloadingPercent != null -> stringResource(R.string.player_screen_download_in_progress, downloadingPercent)
+      isDownloaded -> stringResource(R.string.home_downloaded_badge)
+      else -> null
+    }
+  val downloadActionLabel = stringResource(R.string.home_action_download)
+  val removeDownloadActionLabel = stringResource(R.string.home_action_remove_download)
+
   val title = item.title
   val author = item.author
   // why the book is listed when the title does not say it ("Author: Jodi Taylor")
@@ -205,11 +238,32 @@ private fun SearchResultRow(
         .clickable(onClick = onClick)
         .semantics(mergeDescendants = true) {
           role = Role.Button
+          downloadText?.let { stateDescription = it }
           customActions =
-            listOf(
+            listOfNotNull(
               CustomAccessibilityAction(favoriteActionLabel) {
                 onToggleFavorite()
                 true
+              },
+              // the same download actions as on Home, in TalkBack's actions menu
+              when {
+                downloadingPercent != null -> {
+                  null
+                }
+
+                isDownloaded -> {
+                  CustomAccessibilityAction(removeDownloadActionLabel) {
+                    onRemoveDownload()
+                    true
+                  }
+                }
+
+                else -> {
+                  CustomAccessibilityAction(downloadActionLabel) {
+                    onDownload()
+                    true
+                  }
+                }
               },
             )
         }.padding(vertical = 12.dp),
@@ -234,6 +288,16 @@ private fun SearchResultRow(
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
+      )
+    }
+    // shown, but not read again: TalkBack already says it as the row's state
+    downloadText?.let {
+      Text(
+        text = it,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.primary,
+        maxLines = 1,
+        modifier = Modifier.clearAndSetSemantics {},
       )
     }
   }

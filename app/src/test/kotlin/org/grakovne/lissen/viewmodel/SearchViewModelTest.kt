@@ -16,6 +16,7 @@ import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.common.announcement.AnnouncementBus
 import org.grakovne.lissen.content.LissenMediaProvider
+import org.grakovne.lissen.content.cache.persistent.DownloadStarter
 import org.grakovne.lissen.content.search.IndexedEntry
 import org.grakovne.lissen.content.search.MatchField
 import org.grakovne.lissen.content.search.SearchIndexRepository
@@ -40,6 +41,7 @@ class SearchViewModelTest {
   private val favoritesPreferences = mockk<FavoritesPreferences>(relaxed = true)
   private val announcements = mockk<AnnouncementBus>(relaxed = true)
   private val searchIndex = mockk<SearchIndexRepository>(relaxed = true)
+  private val downloadStarter = mockk<DownloadStarter>(relaxed = true)
   private val indexState = MutableStateFlow<SearchIndexState>(SearchIndexState.Failed)
 
   private val dune = Book(id = "b1", subtitle = null, series = null, title = "Dune", author = "Frank Herbert")
@@ -55,7 +57,7 @@ class SearchViewModelTest {
   private lateinit var viewModel: SearchViewModel
 
   private fun createViewModel() =
-    SearchViewModel(mediaChannel, preferences, favoritesPreferences, announcements, searchIndex).also {
+    SearchViewModel(mediaChannel, preferences, favoritesPreferences, announcements, searchIndex, downloadStarter).also {
       it.computation = testDispatcher
     }
 
@@ -217,6 +219,15 @@ class SearchViewModelTest {
         advanceUntilIdle()
 
         assertEquals(SearchUiState.Empty("taylor"), viewModel.state.value)
+      }
+
+    @Test
+    fun `a result can be downloaded, the same way as from Home`() =
+      runTest(testDispatcher) {
+        viewModel.download("t1")
+        advanceUntilIdle()
+
+        coVerify { downloadStarter.quickDownload("t1") }
       }
 
     @Test
