@@ -65,6 +65,7 @@ fun HomeScreen(
   val loading by viewModel.loading.collectAsStateWithLifecycle()
   val loadFailed by viewModel.loadFailed.collectAsStateWithLifecycle()
   val offline by viewModel.offline.collectAsStateWithLifecycle()
+  val canUpdateContinueListening = offline.not() && viewModel.canUpdateContinueListening()
 
   val isEmpty = continueListening.isEmpty() && newBooks.isEmpty() && favoriteBooks.isEmpty()
 
@@ -160,6 +161,9 @@ fun HomeScreen(
           onToggleFavorite = { viewModel.toggleFavorite(book.id) },
           onDownload = { viewModel.download(book.id) },
           progressPercent = book.listenedPercentage,
+          // these change the server: not offered while Home shows the downloaded books
+          onRemoveFromContinueListening = { viewModel.removeFromContinueListening(book.id) }.takeIf { canUpdateContinueListening },
+          onMarkAsFinished = { viewModel.markAsFinished(book.id) }.takeIf { canUpdateContinueListening },
         )
       }
     }
@@ -285,6 +289,9 @@ private fun HomeBookRow(
   onToggleFavorite: () -> Unit,
   onDownload: () -> Unit,
   progressPercent: Int? = null,
+  // only on "Continue listening" (and only when the server can be reached)
+  onRemoveFromContinueListening: (() -> Unit)? = null,
+  onMarkAsFinished: (() -> Unit)? = null,
 ) {
   // Same reactive sources as the player: the Room-backed flow re-emits whenever the book is
   // added to or removed from the local cache, and the progress flow tracks an ongoing download,
@@ -310,6 +317,8 @@ private fun HomeBookRow(
     )
   val downloadActionLabel = stringResource(R.string.home_action_download)
   val removeDownloadActionLabel = stringResource(R.string.home_action_remove_download)
+  val removeFromContinueListeningLabel = stringResource(R.string.home_action_remove_from_continue_listening)
+  val markAsFinishedLabel = stringResource(R.string.home_action_mark_as_finished)
   val favoriteBadge = stringResource(R.string.home_favorite_badge)
   // Progress is spoken as the row's state ("45% listened") instead of being a separate swipe stop.
   val progressText = progressPercent?.let { stringResource(R.string.home_progress_percent, it) }
@@ -355,6 +364,18 @@ private fun HomeBookRow(
                     onDownload()
                     true
                   }
+                }
+              },
+              onRemoveFromContinueListening?.let { remove ->
+                CustomAccessibilityAction(removeFromContinueListeningLabel) {
+                  remove()
+                  true
+                }
+              },
+              onMarkAsFinished?.let { markFinished ->
+                CustomAccessibilityAction(markAsFinishedLabel) {
+                  markFinished()
+                  true
                 }
               },
             )

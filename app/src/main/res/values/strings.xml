@@ -377,6 +377,11 @@
     <string name="a11y_action_clear">clear</string>
     <string name="a11y_action_remove">remove</string>
     <string name="a11y_action_disconnect">sign out</string>
+    <string name="home_action_remove_from_continue_listening">Remove from Continue listening</string>
+    <string name="home_action_mark_as_finished">Mark as finished</string>
+    <string name="announcement_removed_from_continue_listening">%1$s removed from Continue listening</string>
+    <string name="announcement_marked_as_finished">%1$s marked as finished</string>
+    <string name="announcement_continue_listening_update_failed">Not possible: the server does not answer</string>
     <string name="home_offline_banner">Offline: only downloaded books are shown.</string>
     <string name="home_offline_nothing_downloaded">Offline, and no book is downloaded yet.</string>
     <string name="home_section_downloaded">Downloaded</string>

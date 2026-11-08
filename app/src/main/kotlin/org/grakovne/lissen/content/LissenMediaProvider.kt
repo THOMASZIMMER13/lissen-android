@@ -170,6 +170,13 @@ class LissenMediaProvider
     suspend fun fetchRecentlyAddedBooks(libraryId: String): OperationResult<List<Book>> =
       providePreferredChannel().fetchRecentlyAddedBooks(libraryId)
 
+    /** Marks a book finished on the server; it leaves "Continue listening". */
+    suspend fun markAsFinished(itemId: String): OperationResult<Unit> = providePreferredChannel().markAsFinished(itemId)
+
+    /** Takes a book off "Continue listening" on the server, keeping its position. */
+    suspend fun removeFromContinueListening(itemId: String): OperationResult<Unit> =
+      providePreferredChannel().removeFromContinueListening(itemId)
+
     /** The downloaded books of the library in progress: Home's "continue listening" offline. */
     suspend fun fetchDownloadedRecentBooks(libraryId: String): OperationResult<List<RecentBook>> =
       localCacheRepository.fetchRecentListenedBooks(libraryId)

@@ -21,6 +21,7 @@ import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.Library
 import org.grakovne.lissen.domain.LibraryType
+import org.grakovne.lissen.domain.RecentBook
 import org.grakovne.lissen.persistence.preferences.FavoritesPreferences
 import org.grakovne.lissen.persistence.preferences.LibraryPreferences
 import org.junit.jupiter.api.AfterEach
@@ -135,6 +136,63 @@ class HomeViewModelTest {
       viewModel.refresh()
 
       verify(exactly = 0) { announcements.announce(any(), *anyVararg()) }
+    }
+  }
+
+  @Nested
+  inner class ContinueListeningActions {
+    private val started =
+      RecentBook(
+        id = "r1",
+        title = "Started by mistake",
+        subtitle = null,
+        author = "A",
+        listenedPercentage = 3,
+        listenedLastUpdate = 1L,
+      )
+
+    @BeforeEach
+    fun inProgress() {
+      coEvery { mediaChannel.fetchRecentListenedBooks(any()) } returns OperationResult.Success(listOf(started))
+      viewModel.refresh()
+    }
+
+    @Test
+    fun `a removed book leaves the shelf and it is said`() {
+      coEvery { mediaChannel.removeFromContinueListening("r1") } returns OperationResult.Success(Unit)
+
+      viewModel.removeFromContinueListening("r1")
+
+      assertTrue(viewModel.continueListening.value.isEmpty())
+      verify { announcements.announce(R.string.announcement_removed_from_continue_listening, "Started by mistake") }
+    }
+
+    @Test
+    fun `a book marked finished leaves the shelf and it is said`() {
+      coEvery { mediaChannel.markAsFinished("r1") } returns OperationResult.Success(Unit)
+
+      viewModel.markAsFinished("r1")
+
+      assertTrue(viewModel.continueListening.value.isEmpty())
+      verify { announcements.announce(R.string.announcement_marked_as_finished, "Started by mistake") }
+    }
+
+    @Test
+    fun `without the server nothing changes and that is said`() {
+      coEvery { mediaChannel.removeFromContinueListening("r1") } returns OperationResult.Error(OperationError.NetworkError)
+
+      viewModel.removeFromContinueListening("r1")
+
+      assertEquals(listOf("r1"), viewModel.continueListening.value.map { it.id })
+      verify { announcements.announce(R.string.announcement_continue_listening_update_failed) }
+    }
+
+    @Test
+    fun `the actions are offered for a books library only`() {
+      assertTrue(viewModel.canUpdateContinueListening())
+
+      every { preferences.getPreferredLibrary() } returns Library(id = "pod", title = "Podcasts", type = LibraryType.PODCAST)
+      assertFalse(viewModel.canUpdateContinueListening())
     }
   }
 

@@ -1,5 +1,6 @@
 package org.grakovne.lissen.viewmodel
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -12,10 +13,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.grakovne.lissen.R
+import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.common.announcement.AnnouncementBus
 import org.grakovne.lissen.common.announcement.toggleFavoriteAndAnnounce
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.content.cache.persistent.DownloadStarter
+import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.domain.RecentBook
 import org.grakovne.lissen.persistence.preferences.FavoritesPreferences
 import org.grakovne.lissen.persistence.preferences.LibraryPreferences
@@ -213,6 +216,47 @@ class HomeViewModel
     /** The row's quick "Download" action: a whole book, or a podcast's next episodes. */
     fun download(id: String) {
       viewModelScope.launch { downloadStarter.quickDownload(id) }
+    }
+
+    /** Whether "Continue listening" rows offer to be removed or marked finished: books libraries only. */
+    fun canUpdateContinueListening(): Boolean = preferences.getPreferredLibrary()?.type == LibraryType.LIBRARY
+
+    /** A book started by mistake: off "Continue listening", its position kept on the server. */
+    fun removeFromContinueListening(id: String) =
+      updateContinueListening(id, R.string.announcement_removed_from_continue_listening) {
+        mediaChannel.removeFromContinueListening(id)
+      }
+
+    /** A book finished elsewhere or not to be resumed: marked finished, so it leaves the shelf too. */
+    fun markAsFinished(id: String) =
+      updateContinueListening(id, R.string.announcement_marked_as_finished) {
+        mediaChannel.markAsFinished(id)
+      }
+
+    /**
+     * Both change the server, so they need it: on success the book leaves the shelf at once and
+     * the outcome is said with its title; on failure (offline...) nothing changes and that is said.
+     */
+    private fun updateContinueListening(
+      id: String,
+      @StringRes success: Int,
+      request: suspend () -> OperationResult<Unit>,
+    ) {
+      val title =
+        _continueListening.value
+          .firstOrNull { it.id == id }
+          ?.title
+          .orEmpty()
+
+      viewModelScope.launch {
+        request().fold(
+          onSuccess = {
+            _continueListening.value = _continueListening.value.filterNot { it.id == id }
+            announcements.announce(success, title)
+          },
+          onFailure = { announcements.announce(R.string.announcement_continue_listening_update_failed) },
+        )
+      }
     }
   }
 

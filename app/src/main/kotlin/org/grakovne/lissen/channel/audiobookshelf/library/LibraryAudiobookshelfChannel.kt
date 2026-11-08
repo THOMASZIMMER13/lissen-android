@@ -24,6 +24,7 @@ import org.grakovne.lissen.channel.audiobookshelf.library.converter.BookResponse
 import org.grakovne.lissen.channel.audiobookshelf.library.converter.LibraryFilteringRequestConverter
 import org.grakovne.lissen.channel.audiobookshelf.library.converter.LibraryOrderingRequestConverter
 import org.grakovne.lissen.channel.audiobookshelf.library.converter.LibrarySearchItemsConverter
+import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.channel.common.OperationResult.Success
 import org.grakovne.lissen.common.LibraryGrouping
@@ -195,6 +196,22 @@ class LibraryAudiobookshelfChannel
               )
             }.orEmpty()
         }
+
+    override suspend fun markAsFinished(itemId: String): OperationResult<Unit> = dataRepository.markLibraryItemFinished(itemId)
+
+    /** The server hides a progress by its own id, so the book's progress is read first. */
+    override suspend fun removeFromContinueListening(itemId: String): OperationResult<Unit> =
+      when (val progress = dataRepository.fetchLibraryItemProgress(itemId)) {
+        is OperationResult.Error -> {
+          OperationResult.Error(progress.code, progress.message)
+        }
+
+        is OperationResult.Success -> {
+          progress.data.id
+            ?.let { dataRepository.removeFromContinueListening(it) }
+            ?: OperationResult.Error(OperationError.NotFoundError, "No progress id for this book")
+        }
+      }
 
     override suspend fun fetchSearchIndexPage(
       libraryId: String,

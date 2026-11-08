@@ -3,6 +3,7 @@ package org.grakovne.lissen.channel.audiobookshelf.common.client
 import okhttp3.ResponseBody
 import org.grakovne.lissen.channel.audiobookshelf.common.api.Cacheable
 import org.grakovne.lissen.channel.audiobookshelf.common.model.MediaProgressResponse
+import org.grakovne.lissen.channel.audiobookshelf.common.model.MediaProgressUpdateRequest
 import org.grakovne.lissen.channel.audiobookshelf.common.model.bookmark.BookmarkRequest
 import org.grakovne.lissen.channel.audiobookshelf.common.model.bookmark.BookmarksItemResponse
 import org.grakovne.lissen.channel.audiobookshelf.common.model.connection.ConnectionInfoResponse
@@ -31,6 +32,7 @@ import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.Headers
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -59,6 +61,19 @@ interface AudiobookshelfApiClient {
   suspend fun fetchLibraryItemProgress(
     @Path("itemId") itemId: String,
   ): Response<MediaProgressResponse>
+
+  /** Updates the user's progress of a book, e.g. marks it finished (which also takes it off "Continue listening"). */
+  @PATCH("api/me/progress/{itemId}")
+  suspend fun updateLibraryItemProgress(
+    @Path("itemId") itemId: String,
+    @Body request: MediaProgressUpdateRequest,
+  ): Response<Unit>
+
+  /** Hides a progress from "Continue listening", keeping its position. [progressId] is the progress's own id, not the book's. */
+  @GET("api/me/progress/{progressId}/remove-from-continue-listening")
+  suspend fun removeFromContinueListening(
+    @Path("progressId") progressId: String,
+  ): Response<Unit>
 
   @POST("api/authorize")
   suspend fun fetchConnectionInfo(): Response<ConnectionInfoResponse>

@@ -95,6 +95,12 @@ interface MediaChannel {
     newestFirst: Boolean = false,
   ): OperationResult<SearchIndexPage> = OperationResult.Error(OperationError.UnsupportedError)
 
+  /** Marks a book finished on the server (it leaves "Continue listening"). Books only. */
+  suspend fun markAsFinished(itemId: String): OperationResult<Unit> = OperationResult.Error(OperationError.UnsupportedError)
+
+  /** Takes a book off "Continue listening", keeping its position. Books only. */
+  suspend fun removeFromContinueListening(itemId: String): OperationResult<Unit> = OperationResult.Error(OperationError.UnsupportedError)
+
   /** Recently added books for the Home "New" shelf. Empty by default (e.g. for podcasts). */
   suspend fun fetchRecentlyAddedBooks(libraryId: String): OperationResult<List<Book>> = OperationResult.Success(emptyList())
 
