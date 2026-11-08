@@ -30,18 +30,10 @@ configure<EasyLauncherExtension> {
       ),
     )
   }
-  // A green ribbon tells the preview build apart on the launcher, next to any other install.
+  // The preview build is the app as used day to day ("Lisio"): its icon stays plain. Disabled
+  // explicitly, since the plugin otherwise ribbons every debuggable build type by default.
   buildTypes.register("preview") {
-    filters(
-      chromeLike(
-        mapOf(
-          "label" to "PREVIEW",
-          "ribbonColor" to "#2E7D32",
-          "labelColor" to "#FFFFFF",
-          "labelPadding" to 15,
-        ),
-      ),
-    )
+    enable(false)
   }
 }
 
@@ -161,13 +153,14 @@ android {
       enableUnitTestCoverage = true
       enableAndroidTestCoverage = true
     }
-    // The build to try new versions with: its own id and name ("Lissen Access (aperçu)",
-    // src/preview), so it installs next to an earlier debug build or a release instead of
-    // replacing it. Declared after `debug`, which it starts from.
+    // The build used day to day, "Lisio" (src/preview): its own application id, so it installs
+    // next to an earlier debug build or a release instead of replacing it; plain icon, version
+    // without suffix. Declared after `debug`, which it starts from.
     create("preview") {
       initWith(getByName("debug"))
       applicationIdSuffix = ".preview"
-      versionNameSuffix = " (APERÇU)"
+      // no suffix: the version reads as is (and not the " (DEBUG)" inherited from debug)
+      versionNameSuffix = null
       matchingFallbacks.add("debug")
       enableUnitTestCoverage = false
       enableAndroidTestCoverage = false
