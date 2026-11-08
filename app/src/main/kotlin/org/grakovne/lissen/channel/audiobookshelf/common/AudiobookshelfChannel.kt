@@ -141,7 +141,7 @@ abstract class AudiobookshelfChannel(
       .fetchConnectionInfo()
       .map { connectionInfoResponseConverter.apply(it) }
 
-  protected fun getClientName() = "Lissen App ${BuildConfig.VERSION_NAME}"
+  protected fun getClientName() = "Lisio ${BuildConfig.VERSION_NAME}"
 
   protected fun buildPlaybackStartRequest(
     supportedMimeTypes: List<String>,

@@ -1,4 +1,4 @@
 <resources>
     <!-- The preview build's launcher name, distinct from any other install of the app. -->
-    <string name="app_name" translatable="false">Lissen Access (aperçu)</string>
+    <string name="app_name" translatable="false">Lisio (aperçu)</string>
 </resources>

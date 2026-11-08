@@ -37,6 +37,6 @@ class LissenConfigProvider
     }
 
     companion object {
-      private const val FILE_CONFIG_NAME = "lissen-settings.json"
+      private const val FILE_CONFIG_NAME = "lisio-settings.json"
     }
   }

@@ -55,7 +55,7 @@ class LissenLogProvider
     }
 
     companion object {
-      private const val FILE_LOG_NAME = "lissen_log.txt"
-      private const val FILE_LOG_ARCHIVE_NAME = "lissen_logs.zip"
+      private const val FILE_LOG_NAME = "lisio_log.txt"
+      private const val FILE_LOG_ARCHIVE_NAME = "lisio_logs.zip"
     }
   }

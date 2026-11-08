@@ -1,8 +1,8 @@
-# Lissen Access (Fork accessible)
+# Lisio
 
-[![Build Lissen Access](https://github.com/THOMASZIMMER13/lissen-android/actions/workflows/fork_apk.yml/badge.svg)](https://github.com/THOMASZIMMER13/lissen-android/actions/workflows/fork_apk.yml)
+[![Build Lisio](https://github.com/THOMASZIMMER13/lissen-android/actions/workflows/fork_apk.yml/badge.svg)](https://github.com/THOMASZIMMER13/lissen-android/actions/workflows/fork_apk.yml)
 
-Fork de Lissen pensé pour une écoute **au lecteur d'écran**, sans regarder l'écran :
+Lisio est un client Android pour Audiobookshelf, fork de Lissen pensé pour une écoute **au lecteur d'écran**, sans regarder l'écran :
 
 - **TalkBack** : libellés et rôles sur chaque contrôle, retours vocaux pour les actions en arrière-plan (téléchargements, favoris, erreurs, fin de livre, session expirée), curseur de lecture calme et réglé sur le pas d'avance.
 - **Navigation par onglets** : Accueil, Bibliothèque, Recherche et Téléchargements, avec mini-lecteur sur chaque onglet.

@@ -1008,7 +1008,7 @@ class SettingsViewModelTest {
   inner class ConfigBackup {
     @Test
     fun `provideConfigArchive delegates to the config provider`() {
-      val file = java.io.File("lissen-settings.json")
+      val file = java.io.File("lisio-settings.json")
       every { configProvider.exportConfigFile() } returns file
 
       assertEquals(file, viewModel.provideConfigArchive())
