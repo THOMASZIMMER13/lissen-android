@@ -18,6 +18,9 @@ import org.grakovne.lissen.common.announcement.AnnouncementBus
 import org.grakovne.lissen.common.announcement.toggleFavoriteAndAnnounce
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.content.cache.persistent.DownloadStarter
+import org.grakovne.lissen.content.home.HomeSnapshot
+import org.grakovne.lissen.content.home.HomeSnapshotStore
+import org.grakovne.lissen.content.home.SnapshotBook
 import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.domain.RecentBook
 import org.grakovne.lissen.persistence.preferences.FavoritesPreferences
@@ -37,6 +40,7 @@ class HomeViewModel
     private val favoritesPreferences: FavoritesPreferences,
     private val announcements: AnnouncementBus,
     private val downloadStarter: DownloadStarter,
+    private val snapshots: HomeSnapshotStore,
   ) : ViewModel() {
     private val _continueListening = MutableStateFlow<List<RecentBook>>(emptyList())
     val continueListening: StateFlow<List<RecentBook>> = _continueListening.asStateFlow()
@@ -76,10 +80,60 @@ class HomeViewModel
     private val resolvedFavorites = mutableMapOf<String, HomeShelfItem>()
 
     init {
-      // Keep the resolved favorites shelf in sync as favorites are added/removed.
       viewModelScope.launch {
+        // The last Home loaded from the server, shown at once (no "Loading"), while refresh()
+        // asks the server and replaces it silently. Its favorites are known, so they stay shown
+        // even if the server cannot be asked about them.
+        preferences.getPreferredLibrary()?.id?.let { libraryId ->
+          snapshots.load(libraryId)?.let { showSnapshot(it) }
+        }
+
+        // Keep the resolved favorites shelf in sync as favorites are added/removed.
         favoritesPreferences.favoritesFlow.collect { ids -> resolveFavorites(ids) }
       }
+    }
+
+    private fun showSnapshot(snapshot: HomeSnapshot) {
+      // anything already loaded from the server is newer: the copy only fills what is empty
+      if (_continueListening.value.isEmpty()) {
+        _continueListening.value =
+          snapshot.continueListening.map {
+            RecentBook(
+              id = it.id,
+              title = it.title,
+              subtitle = it.subtitle,
+              author = it.author,
+              listenedPercentage = it.listenedPercentage,
+              listenedLastUpdate = it.listenedLastUpdate,
+            )
+          }
+      }
+      if (_newBooks.value.isEmpty()) {
+        _newBooks.value = snapshot.newBooks.map { HomeShelfItem(id = it.id, title = it.title, author = it.author) }
+      }
+      snapshot.favorites.forEach { resolvedFavorites.putIfAbsent(it.id, HomeShelfItem(it.id, it.title, it.author)) }
+    }
+
+    /** The Home just loaded from the server, kept for the next launch. */
+    private fun saveSnapshot(libraryId: String) {
+      val snapshot =
+        HomeSnapshot(
+          libraryId = libraryId,
+          continueListening =
+            _continueListening.value.map {
+              SnapshotBook(
+                id = it.id,
+                title = it.title,
+                author = it.author,
+                subtitle = it.subtitle,
+                listenedPercentage = it.listenedPercentage,
+                listenedLastUpdate = it.listenedLastUpdate,
+              )
+            },
+          newBooks = _newBooks.value.map { SnapshotBook(id = it.id, title = it.title, author = it.author) },
+          favorites = _favoriteBooks.value.map { SnapshotBook(id = it.id, title = it.title, author = it.author) },
+        )
+      viewModelScope.launch { snapshots.save(snapshot) }
     }
 
     /**
@@ -152,6 +206,7 @@ class HomeViewModel
             _loadFailed.value = false
             lastSuccessAt = clock()
             lastLibraryId = libraryId
+            saveSnapshot(libraryId)
           }
         }
         _loading.value = false
@@ -178,8 +233,10 @@ class HomeViewModel
           .fold({ books -> books.map { HomeShelfItem(id = it.id, title = it.title, author = it.author) } }, { emptyList() })
       _newBooks.value = downloaded
 
+      // only the downloaded favorites: the others (known from the saved Home or an earlier load)
+      // could not be played without the server
       val downloadedById = downloaded.associateBy { it.id }
-      _favoriteBooks.value = favoriteIds.mapNotNull { resolvedFavorites[it] ?: downloadedById[it] }
+      _favoriteBooks.value = favoriteIds.mapNotNull { downloadedById[it] }
     }
 
     /**

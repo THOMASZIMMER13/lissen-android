@@ -17,6 +17,9 @@ import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.common.announcement.AnnouncementBus
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.content.cache.persistent.DownloadStarter
+import org.grakovne.lissen.content.home.HomeSnapshot
+import org.grakovne.lissen.content.home.HomeSnapshotStore
+import org.grakovne.lissen.content.home.SnapshotBook
 import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.Library
@@ -39,6 +42,7 @@ class HomeViewModelTest {
   private val favoritesPreferences = mockk<FavoritesPreferences>(relaxed = true)
   private val announcements = mockk<AnnouncementBus>(relaxed = true)
   private val downloadStarter = mockk<DownloadStarter>(relaxed = true)
+  private val snapshots = mockk<HomeSnapshotStore>(relaxed = true)
 
   private val favorites = MutableStateFlow<Set<String>>(emptySet())
   private var now = 0L
@@ -63,7 +67,8 @@ class HomeViewModelTest {
     coEvery { mediaChannel.fetchDownloadedRecentBooks(any()) } returns OperationResult.Success(emptyList())
     coEvery { mediaChannel.fetchDownloadedBooks(any()) } returns OperationResult.Success(emptyList())
 
-    viewModel = HomeViewModel(mediaChannel, preferences, favoritesPreferences, announcements, downloadStarter)
+    coEvery { snapshots.load(any()) } returns null
+    viewModel = newViewModel()
     viewModel.clock = { now }
   }
 
@@ -136,6 +141,69 @@ class HomeViewModelTest {
       viewModel.refresh()
 
       verify(exactly = 0) { announcements.announce(any(), *anyVararg()) }
+    }
+  }
+
+  private fun newViewModel() =
+    HomeViewModel(mediaChannel, preferences, favoritesPreferences, announcements, downloadStarter, snapshots).also {
+      it.clock = { now }
+    }
+
+  @Nested
+  inner class SavedHome {
+    private val saved =
+      HomeSnapshot(
+        libraryId = "lib",
+        continueListening = listOf(SnapshotBook("r1", "Dune", "Frank Herbert", listenedPercentage = 42)),
+        newBooks = listOf(SnapshotBook("n1", "Shining", "Stephen King")),
+        favorites = listOf(SnapshotBook("f1", "Ça", "Stephen King")),
+      )
+
+    @Test
+    fun `the last Home is shown at once, before the server answers`() {
+      coEvery { snapshots.load("lib") } returns saved
+      coEvery { mediaChannel.fetchBook(any(), any()) } returns OperationResult.Error(OperationError.NetworkError)
+      favorites.value = linkedSetOf("f1")
+
+      val launched = newViewModel()
+
+      assertEquals(listOf("r1"), launched.continueListening.value.map { it.id })
+      assertEquals(listOf("n1"), launched.newBooks.value.map { it.id })
+      // a saved favorite stays shown even though the server cannot be asked about it
+      assertEquals(listOf("f1"), launched.favoriteBooks.value.map { it.id })
+    }
+
+    @Test
+    fun `the server's Home replaces it and is saved for the next launch`() {
+      coEvery { snapshots.load("lib") } returns saved
+      val launched = newViewModel()
+
+      launched.refresh()
+
+      assertTrue(launched.continueListening.value.isEmpty())
+      coVerify { snapshots.save(match { it.libraryId == "lib" && it.continueListening.isEmpty() }) }
+    }
+
+    @Test
+    fun `nothing is saved when the server does not answer`() {
+      coEvery { mediaChannel.fetchRecentListenedBooks(any()) } returns OperationResult.Error(OperationError.NetworkError)
+
+      viewModel.refresh()
+
+      coVerify(exactly = 0) { snapshots.save(any()) }
+    }
+
+    @Test
+    fun `offline, the downloaded books replace the saved Home`() {
+      coEvery { snapshots.load("lib") } returns saved
+      coEvery { mediaChannel.fetchRecentListenedBooks(any()) } returns OperationResult.Error(OperationError.NetworkError)
+      val launched = newViewModel()
+
+      launched.refresh()
+
+      assertTrue(launched.offline.value)
+      assertTrue(launched.continueListening.value.isEmpty())
+      assertTrue(launched.newBooks.value.isEmpty())
     }
   }
 
