@@ -10,9 +10,11 @@ import org.grakovne.lissen.channel.common.MediaChannel
 import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.content.cache.common.withBlur
+import org.grakovne.lissen.domain.CoverSize
 import timber.log.Timber
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -25,10 +27,29 @@ class CachedCoverProvider
   ) {
     private val locks = ConcurrentHashMap<String, Mutex>()
 
+    /** Each size is cached on its own: a thumbnail never stands in for the player's large cover. */
     suspend fun provideCover(
       channel: MediaChannel,
       itemId: String,
-    ): OperationResult<File> = provide(itemId) { channel.fetchBookCover(itemId) }
+      size: CoverSize,
+    ): OperationResult<File> {
+      clearLegacyCacheOnce()
+      return provide("${itemId}_${size.width}") { channel.fetchBookCover(itemId, size.width) }
+    }
+
+    // Before sizes, covers were cached at full resolution under their bare id: removed once.
+    private val legacyCleared = AtomicBoolean(false)
+
+    private suspend fun clearLegacyCacheOnce() {
+      if (legacyCleared.compareAndSet(false, true).not()) return
+      withContext(Dispatchers.IO) {
+        properties
+          .provideLegacyCoverCacheFolder()
+          .takeIf { it.exists() }
+          ?.deleteRecursively()
+          ?.also { Timber.d("Removed the full-resolution cover cache") }
+      }
+    }
 
     suspend fun provideAuthorCover(
       channel: MediaChannel,

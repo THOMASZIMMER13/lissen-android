@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.ImageLoader
 import coil3.request.ImageRequest
 import org.grakovne.lissen.R
+import org.grakovne.lissen.domain.CoverSize
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.ui.components.AsyncShimmeringImage
@@ -49,7 +50,8 @@ fun BookCover(
     remember(book?.id) {
       ImageRequest
         .Builder(context)
-        .data(book?.let { BookCoverKey(it.id) })
+        // the player shows the cover large
+        .data(book?.let { BookCoverKey(it.id, CoverSize.LARGE) })
         .size(coil3.size.Size.ORIGINAL)
         .build()
     }

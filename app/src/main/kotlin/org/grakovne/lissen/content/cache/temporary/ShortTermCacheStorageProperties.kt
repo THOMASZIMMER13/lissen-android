@@ -15,6 +15,12 @@ class ShortTermCacheStorageProperties
   ) {
     fun provideCoverCacheFolder(): File = coverCacheFolder()
 
+    /** Where covers were cached at full resolution before sizes existed; cleared once. */
+    fun provideLegacyCoverCacheFolder(): File =
+      baseFolder()
+        .resolve(SHORT_TERM_CACHE_FOLDER)
+        .resolve(LEGACY_COVER_CACHE_FOLDER_NAME)
+
     fun provideCoverPath(itemId: String): File = coverCacheFolder().resolve(itemId.toFileKey())
 
     fun provideSeriesCoverCacheFolder(): File = seriesCoverCacheFolder()
@@ -39,7 +45,10 @@ class ShortTermCacheStorageProperties
 
     companion object {
       const val SHORT_TERM_CACHE_FOLDER = "short_term_cache"
-      const val COVER_CACHE_FOLDER_NAME = "cover_cache"
+
+      // covers by size (thumbnail / large); the former folder held full-resolution originals
+      const val COVER_CACHE_FOLDER_NAME = "cover_cache_sized"
+      const val LEGACY_COVER_CACHE_FOLDER_NAME = "cover_cache"
       const val SERIES_COVER_CACHE_FOLDER_NAME = "series_cover_cache"
     }
   }

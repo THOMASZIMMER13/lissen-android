@@ -15,6 +15,7 @@ import org.grakovne.lissen.content.cache.temporary.CachedCoverProvider
 import org.grakovne.lissen.content.ordering.ChapterOrdering
 import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.Bookmark
+import org.grakovne.lissen.domain.CoverSize
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.Library
 import org.grakovne.lissen.domain.LibraryEntry
@@ -135,7 +136,11 @@ class LissenMediaProvider
       progress: PlaybackProgress,
     ): Long = localCacheRepository.syncProgress(detailedItem, progress)
 
-    suspend fun fetchBookCover(bookId: String): OperationResult<File> {
+    /** A book's cover at [size]: the player, Android Auto and widgets use the default large one. */
+    suspend fun fetchBookCover(
+      bookId: String,
+      size: CoverSize = CoverSize.LARGE,
+    ): OperationResult<File> {
       Timber.d("Fetching book cover: bookId=$bookId")
       return when (preferences.isForceCache()) {
         true -> {
@@ -146,6 +151,7 @@ class LissenMediaProvider
           cachedCoverProvider.provideCover(
             channel = providePreferredChannel(),
             itemId = bookId,
+            size = size,
           )
         }
       }

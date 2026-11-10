@@ -24,6 +24,7 @@ import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.BookFile
 import org.grakovne.lissen.domain.Bookmark
 import org.grakovne.lissen.domain.BookmarkSyncState
+import org.grakovne.lissen.domain.CoverSize
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.Library
 import org.grakovne.lissen.domain.LibraryEntry
@@ -552,7 +553,7 @@ class LissenMediaProviderTest {
         provider.fetchBookCover("book-1")
 
         verify { localCacheRepository.fetchBookCover("book-1") }
-        coVerify(exactly = 0) { cachedCoverProvider.provideCover(any(), any()) }
+        coVerify(exactly = 0) { cachedCoverProvider.provideCover(any(), any(), any()) }
       }
 
     @Test
@@ -560,12 +561,12 @@ class LissenMediaProviderTest {
       runBlocking {
         every { preferences.isForceCache() } returns false
         coEvery {
-          cachedCoverProvider.provideCover(mediaChannel, "book-1")
+          cachedCoverProvider.provideCover(mediaChannel, "book-1", CoverSize.LARGE)
         } returns OperationResult.Success(File("cover.jpg"))
 
         provider.fetchBookCover("book-1")
 
-        coVerify { cachedCoverProvider.provideCover(mediaChannel, "book-1") }
+        coVerify { cachedCoverProvider.provideCover(mediaChannel, "book-1", CoverSize.LARGE) }
       }
 
     @Test

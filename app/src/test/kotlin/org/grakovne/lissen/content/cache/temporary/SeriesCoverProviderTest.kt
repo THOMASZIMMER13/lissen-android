@@ -35,7 +35,7 @@ class SeriesCoverProviderTest {
 
     assertInstanceOf(OperationResult.Success::class.java, result)
     assertEquals(cached, (result as OperationResult.Success).data)
-    coVerify(exactly = 0) { mediaProvider.fetchBookCover(any()) }
+    coVerify(exactly = 0) { mediaProvider.fetchBookCover(any(), any()) }
     verify(exactly = 0) { composer.compose(any()) }
   }
 
@@ -45,8 +45,8 @@ class SeriesCoverProviderTest {
   ) = runBlocking {
     val dest = File(dir, "composed")
     every { properties.provideSeriesCoverPath(any()) } returns dest
-    coEvery { mediaProvider.fetchBookCover("b1") } returns OperationResult.Success(File(dir, "b1"))
-    coEvery { mediaProvider.fetchBookCover("b2") } returns OperationResult.Success(File(dir, "b2"))
+    coEvery { mediaProvider.fetchBookCover("b1", any()) } returns OperationResult.Success(File(dir, "b1"))
+    coEvery { mediaProvider.fetchBookCover("b2", any()) } returns OperationResult.Success(File(dir, "b2"))
     every { composer.compose(any()) } returns Buffer().apply { writeUtf8("PNGBYTES") }
 
     val result = provider.provideSeriesCover("ser-1", listOf("b1", "b2"))
@@ -64,8 +64,8 @@ class SeriesCoverProviderTest {
   ) = runBlocking {
     val dest = File(dir, "composed")
     every { properties.provideSeriesCoverPath(any()) } returns dest
-    coEvery { mediaProvider.fetchBookCover("b1") } returns OperationResult.Error(OperationError.NetworkError)
-    coEvery { mediaProvider.fetchBookCover("b2") } returns OperationResult.Success(File(dir, "b2"))
+    coEvery { mediaProvider.fetchBookCover("b1", any()) } returns OperationResult.Error(OperationError.NetworkError)
+    coEvery { mediaProvider.fetchBookCover("b2", any()) } returns OperationResult.Success(File(dir, "b2"))
     every { composer.compose(any()) } returns Buffer().apply { writeUtf8("PNG") }
 
     val result = provider.provideSeriesCover("ser-1", listOf("b1", "b2"))
@@ -79,7 +79,7 @@ class SeriesCoverProviderTest {
     @TempDir dir: File,
   ) = runBlocking {
     every { properties.provideSeriesCoverPath(any()) } returns File(dir, "missing")
-    coEvery { mediaProvider.fetchBookCover(any()) } returns OperationResult.Error(OperationError.NetworkError)
+    coEvery { mediaProvider.fetchBookCover(any(), any()) } returns OperationResult.Error(OperationError.NetworkError)
     every { composer.compose(any()) } returns null
 
     val result = provider.provideSeriesCover("ser-1", listOf("b1"))
