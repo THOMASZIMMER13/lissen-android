@@ -24,7 +24,7 @@ class SearchEngineTest {
   @Nested
   inner class Filters {
     @Test
-    fun `search in one field: King as a series finds only the series, not the authors`() {
+    fun `searching in one field, King as a series finds only the series, not the authors`() {
       val outcome = searchIndex(library, "King", limit = 50, fields = setOf(MatchField.SERIES))
 
       assertEquals(listOf("8"), outcome.hits.map { it.entry.id })
