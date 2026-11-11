@@ -14,6 +14,7 @@ import org.grakovne.lissen.content.cache.persistent.api.CachedBookRepository
 import org.grakovne.lissen.content.cache.persistent.api.CachedLibraryRepository
 import org.grakovne.lissen.domain.BookFile
 import org.grakovne.lissen.domain.CacheStatus
+import org.grakovne.lissen.domain.CoverSize
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.DownloadOption
 import org.grakovne.lissen.domain.PlayingChapter
@@ -239,8 +240,10 @@ class ContentCachingManager
       val file = properties.provideBookCoverPath(book.id)
 
       return withContext(Dispatchers.IO) {
+        // the large size (1024 px) is plenty for the player, offline too: the original could be
+        // several megabytes kept for every downloaded book
         channel
-          .fetchBookCover(book.id)
+          .fetchBookCover(book.id, CoverSize.LARGE.width)
           .fold(
             onSuccess = { cover ->
               try {
