@@ -7,6 +7,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -44,6 +45,9 @@ class HomeViewModelTest {
   private val downloadStarter = mockk<DownloadStarter>(relaxed = true)
   private val snapshots = mockk<HomeSnapshotStore>(relaxed = true)
 
+  // kept to move virtual time forward in the timeout tests
+  private val mainDispatcher = UnconfinedTestDispatcher()
+
   private val favorites = MutableStateFlow<Set<String>>(emptySet())
   private var now = 0L
 
@@ -58,7 +62,7 @@ class HomeViewModelTest {
 
   @BeforeEach
   fun setup() {
-    Dispatchers.setMain(UnconfinedTestDispatcher())
+    Dispatchers.setMain(mainDispatcher)
     every { favoritesPreferences.favoritesFlow } returns favorites
     every { preferences.getPreferredLibrary() } returns Library(id = "lib", title = "Books", type = LibraryType.LIBRARY)
     coEvery { mediaChannel.fetchRecentListenedBooks(any()) } returns OperationResult.Success(emptyList())
@@ -306,6 +310,28 @@ class HomeViewModelTest {
       viewModel.refresh()
 
       verify(exactly = 1) { announcements.announce(R.string.announcement_home_offline) }
+    }
+
+    @Test
+    fun `a server that does not answer in time is treated as offline`() {
+      // a server switched off behind a reachable address: the connection hangs
+      coEvery { mediaChannel.fetchRecentListenedBooks(any()) } coAnswers {
+        delay(60_000)
+        OperationResult.Success(emptyList())
+      }
+      coEvery { mediaChannel.fetchRecentlyAddedBooks(any()) } coAnswers {
+        delay(60_000)
+        OperationResult.Success(emptyList())
+      }
+
+      viewModel.refresh()
+      mainDispatcher.scheduler.advanceTimeBy(HOME_SERVER_TIMEOUT_MS - 1)
+      assertFalse(viewModel.offline.value)
+
+      mainDispatcher.scheduler.advanceTimeBy(2)
+      mainDispatcher.scheduler.runCurrent()
+      assertTrue(viewModel.offline.value)
+      assertEquals(listOf("d1", "d2"), viewModel.newBooks.value.map { it.id })
     }
 
     @Test

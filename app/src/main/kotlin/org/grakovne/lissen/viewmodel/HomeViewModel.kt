@@ -12,7 +12,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.grakovne.lissen.R
+import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.common.announcement.AnnouncementBus
 import org.grakovne.lissen.common.announcement.toggleFavoriteAndAnnounce
@@ -165,8 +167,7 @@ class HomeViewModel
           coroutineScope {
             listOf(
               async {
-                mediaChannel
-                  .fetchRecentListenedBooks(libraryId)
+                answeredInTime { mediaChannel.fetchRecentListenedBooks(libraryId) }
                   .fold(
                     onSuccess = {
                       _continueListening.value = it
@@ -176,8 +177,7 @@ class HomeViewModel
                   )
               },
               async {
-                mediaChannel
-                  .fetchRecentlyAddedBooks(libraryId)
+                answeredInTime { mediaChannel.fetchRecentlyAddedBooks(libraryId) }
                   .fold(
                     onSuccess = { books ->
                       _newBooks.value = books.map { HomeShelfItem(id = it.id, title = it.title, author = it.author) }
@@ -219,6 +219,16 @@ class HomeViewModel
         }
       }
     }
+
+    /**
+     * A server that is switched off but still reachable on the network makes the connection wait
+     * for the HTTP client's own timeouts (about 20 s) before failing. Home does not wait that
+     * long: after [HOME_SERVER_TIMEOUT_MS] the request is cancelled (Retrofit calls are) and
+     * treated as unanswered, so the downloaded books are shown instead.
+     */
+    private suspend fun <T> answeredInTime(request: suspend () -> OperationResult<T>): OperationResult<T> =
+      withTimeoutOrNull(HOME_SERVER_TIMEOUT_MS) { request() }
+        ?: OperationResult.Error(OperationError.NetworkError, "No answer within ${HOME_SERVER_TIMEOUT_MS}ms")
 
     /**
      * Home without the server: the downloaded books in progress, every downloaded book (in place
@@ -316,6 +326,9 @@ class HomeViewModel
       }
     }
   }
+
+/** How long Home waits for the server before showing the downloaded books instead. */
+internal const val HOME_SERVER_TIMEOUT_MS = 5_000L
 
 /** How long a successful Home load stays fresh enough to skip reloading on a tab switch. */
 internal const val HOME_FRESHNESS_MS = 60_000L
