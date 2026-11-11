@@ -22,6 +22,25 @@ class SearchEngineTest {
   private fun ids(query: String) = searchIndex(library, query, limit = 50).hits.map { it.entry.id }
 
   @Nested
+  inner class Filters {
+    @Test
+    fun `search in one field: King as a series finds only the series, not the authors`() {
+      val outcome = searchIndex(library, "King", limit = 50, fields = setOf(MatchField.SERIES))
+
+      assertEquals(listOf("8"), outcome.hits.map { it.entry.id })
+    }
+
+    @Test
+    fun `a filter applies before the count and the limit`() {
+      val outcome = searchIndex(library, "Taylor", limit = 1, accept = { it.id != "1" })
+
+      assertEquals(2, outcome.total)
+      assertEquals(1, outcome.hits.size)
+      assertTrue(outcome.hits.none { it.entry.id == "1" })
+    }
+  }
+
+  @Nested
   inner class Matching {
     @Test
     fun `an author name finds every book of the authors`() {

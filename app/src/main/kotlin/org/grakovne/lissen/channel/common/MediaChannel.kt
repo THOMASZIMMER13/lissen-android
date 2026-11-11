@@ -5,12 +5,13 @@ import okhttp3.OkHttpClient
 import org.grakovne.lissen.channel.audiobookshelf.Host
 import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.domain.Book
-import org.grakovne.lissen.domain.Bookmark
 import org.grakovne.lissen.domain.CreateBookmarkRequest
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.Library
 import org.grakovne.lissen.domain.LibraryEntry
 import org.grakovne.lissen.domain.LibraryType
+import org.grakovne.lissen.domain.ListeningState
+import org.grakovne.lissen.domain.ListeningStatemark
 import org.grakovne.lissen.domain.PagedItems
 import org.grakovne.lissen.domain.PlaybackProgress
 import org.grakovne.lissen.domain.PlaybackSession
@@ -97,6 +98,12 @@ interface MediaChannel {
 
   /** Marks a book finished on the server (it leaves "Continue listening"). Books only. */
   suspend fun markAsFinished(itemId: String): OperationResult<Unit> = OperationResult.Error(OperationError.UnsupportedError)
+
+  /**
+   * The listening state of every book the listener has started or finished, in one request
+   * (a book missing from it is not started). Books only.
+   */
+  suspend fun fetchListeningStates(): OperationResult<Map<String, ListeningState>> = OperationResult.Error(OperationError.UnsupportedError)
 
   /** Marks a book not finished again on the server, keeping its position. Books only. */
   suspend fun markAsUnfinished(itemId: String): OperationResult<Unit> = OperationResult.Error(OperationError.UnsupportedError)

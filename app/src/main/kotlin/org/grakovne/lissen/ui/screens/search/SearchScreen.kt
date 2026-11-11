@@ -20,6 +20,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -66,6 +67,11 @@ fun SearchScreen(
   val query by viewModel.query.collectAsStateWithLifecycle()
   val state by viewModel.state.collectAsStateWithLifecycle()
   val favorites by viewModel.favorites.collectAsStateWithLifecycle(initialValue = emptySet())
+  val filters by viewModel.filters.collectAsStateWithLifecycle()
+
+  // the filters' data: the listening states, asked when the tab opens, and the downloaded books
+  LaunchedEffect(Unit) { viewModel.refreshListeningStates() }
+  LaunchedEffect(cachedBookIds) { viewModel.updateDownloaded(cachedBookIds) }
 
   Column(
     modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -101,6 +107,13 @@ fun SearchScreen(
         modifier = Modifier.padding(top = 4.dp),
       )
     }
+
+    SearchFiltersRow(
+      filters = filters,
+      offerFields = viewModel.usesSearchIndex(),
+      onChange = viewModel::setFilters,
+      onClear = viewModel::clearFilters,
+    )
 
     SearchStatus(state = state)
 

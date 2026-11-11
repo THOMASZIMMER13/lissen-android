@@ -25,6 +25,7 @@ import org.grakovne.lissen.content.search.SearchOutcome
 import org.grakovne.lissen.content.search.searchIndex
 import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.LibraryType
+import org.grakovne.lissen.domain.ListeningState
 import org.grakovne.lissen.persistence.preferences.FavoritesPreferences
 import org.grakovne.lissen.persistence.preferences.LibraryPreferences
 import javax.inject.Inject
@@ -55,6 +56,45 @@ sealed interface SearchUiState {
   ) : SearchUiState
 
   data object Error : SearchUiState
+}
+
+/** The "Listening state" filter of the search. */
+enum class ListeningFilter {
+  ALL,
+  NOT_STARTED,
+  IN_PROGRESS,
+  FINISHED,
+}
+
+/**
+ * The search filters: downloaded books only, a listening state, and the one field searched in
+ * ([field] null: everywhere). Kept until changed, from one search to the next.
+ */
+data class SearchFilters(
+  val downloadedOnly: Boolean = false,
+  val listening: ListeningFilter = ListeningFilter.ALL,
+  val field: MatchField? = null,
+) {
+  val active: Boolean get() = this != SearchFilters()
+
+  internal val fields: Set<MatchField> get() = field?.let { setOf(it) } ?: MatchField.entries.toSet()
+
+  /** Whether book [id] passes the downloaded and listening-state filters (a book without progress is not started). */
+  internal fun accepts(
+    id: String,
+    downloaded: Set<String>,
+    states: Map<String, ListeningState>,
+  ): Boolean {
+    if (downloadedOnly && id !in downloaded) return false
+
+    val state = states[id] ?: ListeningState.NOT_STARTED
+    return when (listening) {
+      ListeningFilter.ALL -> true
+      ListeningFilter.NOT_STARTED -> state == ListeningState.NOT_STARTED
+      ListeningFilter.IN_PROGRESS -> state == ListeningState.IN_PROGRESS
+      ListeningFilter.FINISHED -> state == ListeningState.FINISHED
+    }
+  }
 }
 
 /** A result row; [matchField] says why it is listed when the match is not in the title. */
@@ -149,6 +189,43 @@ class SearchViewModel
       }
     }
 
+    private val _filters = MutableStateFlow(SearchFilters())
+    val filters: StateFlow<SearchFilters> = _filters.asStateFlow()
+
+    // what the filters are checked against: the downloaded books (given by the screen) and the
+    // listening states (asked when the tab opens)
+    private var downloadedIds: Set<String> = emptySet()
+    private var listeningStates: Map<String, ListeningState> = emptyMap()
+
+    fun setFilters(value: SearchFilters) {
+      _filters.value = value
+      searchAgain()
+    }
+
+    fun clearFilters() = setFilters(SearchFilters())
+
+    /** The downloaded books changed: the results follow when "Downloaded" is on. */
+    fun updateDownloaded(ids: Set<String>) {
+      if (ids == downloadedIds) return
+      downloadedIds = ids
+      if (_filters.value.downloadedOnly) searchAgain()
+    }
+
+    /** Asks the listening state of the books (one request), when the Search tab opens. */
+    fun refreshListeningStates() {
+      val libraryId = preferences.getPreferredLibrary()?.id ?: return
+      viewModelScope.launch {
+        listeningStates = mediaChannel.fetchListeningStates(libraryId)
+        if (_filters.value.listening != ListeningFilter.ALL) searchAgain()
+      }
+    }
+
+    private fun searchAgain() {
+      val value = _query.value.takeIf { it.isNotBlank() } ?: return
+      searchJob?.cancel()
+      searchJob = viewModelScope.launch { search(value) }
+    }
+
     fun toggleFavorite(id: String) = toggleFavoriteAndAnnounce(id, favoritesPreferences, announcements)
 
     /** The result's "Download" action, as on Home: a whole book, or a podcast's next episodes. */
@@ -158,6 +235,10 @@ class SearchViewModel
 
     private suspend fun search(value: String) {
       val libraryId = preferences.getPreferredLibrary()?.id
+      val filters = _filters.value
+      val downloaded = downloadedIds
+      val states = listeningStates
+      val accept: (String) -> Boolean = { filters.accepts(it, downloaded, states) }
 
       _state.value =
         when {
@@ -166,13 +247,18 @@ class SearchViewModel
           }
 
           indexedLibraryId() == null -> {
-            searchState(value, mediaChannel.searchBooks(libraryId, value, SERVER_SEARCH_LIMIT))
+            searchState(value, mediaChannel.searchBooks(libraryId, value, SERVER_SEARCH_LIMIT)).filtered(value, accept)
           }
 
           else -> {
             when (val index = searchIndexRepository.state.value) {
               is SearchIndexState.Ready -> {
-                indexedSearchState(value, withContext(computation) { searchIndex(index.entries, value, DISPLAY_LIMIT) })
+                indexedSearchState(
+                  value,
+                  withContext(computation) {
+                    searchIndex(index.entries, value, DISPLAY_LIMIT, fields = filters.fields, accept = { accept(it.id) })
+                  },
+                )
               }
 
               is SearchIndexState.Building -> {
@@ -185,7 +271,7 @@ class SearchViewModel
 
               // the index could not be built (offline, server error): ask the server instead
               SearchIndexState.Failed -> {
-                searchState(value, mediaChannel.searchBooks(libraryId, value, SERVER_SEARCH_LIMIT))
+                searchState(value, mediaChannel.searchBooks(libraryId, value, SERVER_SEARCH_LIMIT)).filtered(value, accept)
               }
             }
           }
@@ -203,6 +289,25 @@ class SearchViewModel
       const val SEARCH_DEBOUNCE_MILLIS = 300L
       const val SERVER_SEARCH_LIMIT = 50
       const val DISPLAY_LIMIT = 200
+    }
+  }
+
+/**
+ * A server search's results passed through the filters (the server knows nothing of them);
+ * "Search in" does not apply there, the server choosing its own fields.
+ */
+internal fun SearchUiState.filtered(
+  query: String,
+  accept: (String) -> Boolean,
+): SearchUiState =
+  when (this) {
+    is SearchUiState.Results -> {
+      val kept = items.filter { accept(it.id) }
+      if (kept.isEmpty()) SearchUiState.Empty(query) else SearchUiState.Results(kept, kept.size)
+    }
+
+    else -> {
+      this
     }
   }
 

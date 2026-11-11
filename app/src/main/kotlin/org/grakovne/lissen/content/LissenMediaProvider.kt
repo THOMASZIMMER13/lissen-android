@@ -1,6 +1,7 @@
 package org.grakovne.lissen.content
 
 import android.net.Uri
+import kotlinx.coroutines.withTimeoutOrNull
 import org.grakovne.lissen.channel.audiobookshelf.AudiobookshelfChannelProvider
 import org.grakovne.lissen.channel.audiobookshelf.common.api.ConditionalCache
 import org.grakovne.lissen.channel.common.ChannelAuthService
@@ -21,6 +22,7 @@ import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.Library
 import org.grakovne.lissen.domain.LibraryEntry
 import org.grakovne.lissen.domain.LibraryType
+import org.grakovne.lissen.domain.ListeningState
 import org.grakovne.lissen.domain.MediaProgress
 import org.grakovne.lissen.domain.PagedItems
 import org.grakovne.lissen.domain.PlaybackProgress
@@ -193,6 +195,39 @@ class LissenMediaProvider
     /** Takes a book off "Continue listening" on the server, keeping its position. */
     suspend fun removeFromContinueListening(itemId: String): OperationResult<Unit> =
       providePreferredChannel().removeFromContinueListening(itemId)
+
+    /**
+     * The listening state of the started and finished books, for the search filter: from the
+     * server (at most 5 s), otherwise from the progress kept on the phone (downloaded books).
+     */
+    suspend fun fetchListeningStates(libraryId: String): Map<String, ListeningState> {
+      val fromServer =
+        if (preferences.isForceCache()) {
+          null
+        } else {
+          withTimeoutOrNull(LISTENING_STATES_TIMEOUT_MS) {
+            providePreferredChannel().fetchListeningStates().fold({ it }, { null })
+          }
+        }
+
+      return fromServer
+        ?: localCacheRepository
+          .fetchRecentListenedBooks(libraryId)
+          .fold(
+            onSuccess = { books ->
+              books.associate { book ->
+                val percentage = book.listenedPercentage ?: 0
+                book.id to
+                  when {
+                    percentage >= 100 -> ListeningState.FINISHED
+                    percentage > 0 -> ListeningState.IN_PROGRESS
+                    else -> ListeningState.NOT_STARTED
+                  }
+              }
+            },
+            onFailure = { emptyMap() },
+          )
+    }
 
     /** The downloaded books of a series: the next book is still found offline. */
     suspend fun fetchDownloadedSeriesItems(
@@ -724,5 +759,6 @@ class LissenMediaProvider
 
       // far beyond any phone's downloads: one query lists them all
       private const val DOWNLOADED_BOOKS_LIMIT = 10_000
+      private const val LISTENING_STATES_TIMEOUT_MS = 5_000L
     }
   }

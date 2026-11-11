@@ -32,10 +32,12 @@ import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.LibraryEntry
 import org.grakovne.lissen.domain.LibraryType
+import org.grakovne.lissen.domain.ListeningState
 import org.grakovne.lissen.domain.PagedItems
 import org.grakovne.lissen.domain.PlaybackSession
 import org.grakovne.lissen.domain.SearchEntry
 import org.grakovne.lissen.domain.SearchIndexPage
+import org.grakovne.lissen.domain.listeningStateOf
 import org.grakovne.lissen.persistence.preferences.LibraryPreferences
 import timber.log.Timber
 import javax.inject.Inject
@@ -198,6 +200,18 @@ class LibraryAudiobookshelfChannel
         }
 
     override suspend fun markAsFinished(itemId: String): OperationResult<Unit> = dataRepository.markLibraryItemFinished(itemId)
+
+    // api/me carries every progress of the user: the books' ones (no episode id) give the states
+    override suspend fun fetchListeningStates(): OperationResult<Map<String, ListeningState>> =
+      dataRepository
+        .fetchUserInfoResponse()
+        .map { user ->
+          user
+            .mediaProgress
+            .orEmpty()
+            .filter { it.episodeId == null }
+            .associate { it.libraryItemId to listeningStateOf(it.isFinished, it.progress, it.currentTime) }
+        }
 
     override suspend fun markAsUnfinished(itemId: String): OperationResult<Unit> =
       dataRepository.markLibraryItemFinished(itemId, finished = false)

@@ -65,6 +65,10 @@ fun searchIndex(
   entries: List<IndexedEntry>,
   query: String,
   limit: Int,
+  // "Search in": only these fields count (every field by default)
+  fields: Set<MatchField> = MatchField.entries.toSet(),
+  // the user's filters (downloaded, listening state), applied before the count and the limit
+  accept: (SearchEntry) -> Boolean = { true },
 ): SearchOutcome {
   val queryWords = words(query)
   if (queryWords.isEmpty()) return SearchOutcome(total = 0, hits = emptyList())
@@ -73,7 +77,8 @@ fun searchIndex(
 
   val hits =
     entries
-      .mapNotNull { indexed -> scoreEntry(indexed, queryWords, normalizedQuery) }
+      .filter { accept(it.entry) }
+      .mapNotNull { indexed -> scoreEntry(indexed, queryWords, normalizedQuery, fields) }
       .sortedWith(compareByDescending<SearchHit> { it.score }.thenBy { it.entry.title.lowercase(Locale.ROOT) })
 
   return SearchOutcome(total = hits.size, hits = hits.take(limit))
@@ -83,6 +88,7 @@ private fun scoreEntry(
   indexed: IndexedEntry,
   queryWords: List<String>,
   normalizedQuery: String,
+  fields: Set<MatchField>,
 ): SearchHit? {
   var total = 0
   val perField = mutableMapOf<MatchField, Int>()
@@ -92,6 +98,7 @@ private fun scoreEntry(
     var bestField: MatchField? = null
 
     for ((field, fieldWords) in indexed.words) {
+      if (field !in fields) continue
       val score = fieldWords.maxOfOrNull { wordScore(queryWord, it) } ?: 0
       val weighted = score * field.weight
       if (weighted > best) {
@@ -107,7 +114,7 @@ private fun scoreEntry(
     perField[bestField] = (perField[bestField] ?: 0) + best
   }
 
-  if (indexed.normalizedTitle.startsWith(normalizedQuery)) total += TITLE_START_BONUS
+  if (MatchField.TITLE in fields && indexed.normalizedTitle.startsWith(normalizedQuery)) total += TITLE_START_BONUS
 
   val field = perField.maxBy { it.value }.key
   return SearchHit(entry = indexed.entry, score = total, field = field, fieldText = indexed.text(field))
