@@ -42,6 +42,13 @@ jobs:
       - name: Change wrapper permissions
         run: chmod +x ./gradlew
 
+      # The emulator's data partition needs room the runner does not leave by default (it failed
+      # with 7.2 GB free for an 8 GB partition): drop toolchains this job never uses.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /usr/local/lib/node_modules "$AGENT_TOOLSDIRECTORY/CodeQL" || true
+          df -h /
+
       # Hardware acceleration for the emulator on GitHub's Linux runners.
       - name: Enable KVM
         run: |
@@ -69,9 +76,11 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          cores: 4
           ram-size: 4096M
           heap-size: 512M
-          disk-size: 8192M
+          # plenty for the app and its tests, and fits the runner's disk
+          disk-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
