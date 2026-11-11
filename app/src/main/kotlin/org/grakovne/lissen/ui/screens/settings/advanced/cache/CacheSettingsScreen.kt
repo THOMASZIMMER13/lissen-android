@@ -87,6 +87,8 @@ fun CacheSettingsScreen(
             initialState = autoDownloadDelayed,
           ) { viewModel.preferAutoDownloadDelayed(it) }
 
+          FinishedDownloadsSettingsComposable(viewModel)
+
           AdvancedSettingsNavigationItemComposable(
             title = stringResource(R.string.settings_screen_cached_items_title),
             description = stringResource(R.string.settings_screen_cached_items_hint),

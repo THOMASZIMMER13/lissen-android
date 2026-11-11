@@ -31,6 +31,7 @@ import org.grakovne.lissen.common.EpisodeOrderingConfiguration
 import org.grakovne.lissen.common.announcement.AnnouncementBus
 import org.grakovne.lissen.common.buildBookmarkTitle
 import org.grakovne.lissen.content.LissenMediaProvider
+import org.grakovne.lissen.content.cache.persistent.FinishedDownloadsCleaner
 import org.grakovne.lissen.content.ordering.ChapterOrdering
 import org.grakovne.lissen.content.ordering.ChapterOrdering.end
 import org.grakovne.lissen.content.ordering.ReorderPlanner
@@ -66,6 +67,7 @@ class MediaRepository
     private val defaultTimerActivator: DefaultTimerActivator,
     private val announcements: AnnouncementBus,
     private val nextInSeriesFinder: NextInSeriesFinder,
+    private val finishedDownloads: FinishedDownloadsCleaner,
   ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private lateinit var mediaController: MediaController
@@ -207,6 +209,8 @@ class MediaRepository
                     isPlaying -> {
                       progressPoller.start()
                       defaultTimerActivator.onPlaybackStarted { updateTimer(it) }
+                      // listened to again: a finished book waiting to be removed stays
+                      _playingBook.value?.let { finishedDownloads.keep(it.id) }
                     }
 
                     else -> {
@@ -925,6 +929,9 @@ class MediaRepository
      * series: <title>") and kept for the player's "Play the next book". Nothing starts by itself.
      */
     private fun announceItemFinished(finished: DetailedItem?) {
+      // a downloaded book played to its end may be removed later ("Remove finished books")
+      finished?.takeIf { it.libraryType != LibraryType.PODCAST }?.let { finishedDownloads.onBookFinished(it.id) }
+
       scope.launch {
         val next = finished?.let { nextInSeriesFinder.find(it) }
         _nextInSeries.value = next

@@ -22,6 +22,7 @@ import org.grakovne.lissen.channel.common.DEFAULT_USER_AGENT
 import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.common.AudioFocusLossPolicy
 import org.grakovne.lissen.common.ColorScheme
+import org.grakovne.lissen.common.FinishedDownloadsRetention
 import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.common.LibraryOrderingConfiguration
 import org.grakovne.lissen.common.NetworkTypeAutoCache
@@ -291,6 +292,16 @@ class SettingsViewModel
       Timber.d("User action: preferLibrary ${library.id} '${library.title}'")
       _preferredLibrary.value = library
       this.library.savePreferredLibrary(library)
+    }
+
+    // "Remove finished books": off, or a delay after the book is finished
+    private val _finishedDownloadsRetention = MutableStateFlow(download.getFinishedDownloadsRetention())
+    val finishedDownloadsRetention: StateFlow<FinishedDownloadsRetention> = _finishedDownloadsRetention.asStateFlow()
+
+    fun preferFinishedDownloadsRetention(retention: FinishedDownloadsRetention) {
+      Timber.d("User action: preferFinishedDownloadsRetention $retention")
+      _finishedDownloadsRetention.value = retention
+      download.saveFinishedDownloadsRetention(retention)
     }
 
     fun preferAutoDownloadNetworkType(type: NetworkTypeAutoCache) {

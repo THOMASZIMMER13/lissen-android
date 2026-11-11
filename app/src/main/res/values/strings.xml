@@ -394,6 +394,12 @@
     <string name="group_download_confirm_title">Download %1$d books?</string>
     <string name="group_download_confirm_text">%1$s: %2$d books will be downloaded. Books already downloaded are skipped.</string>
     <string name="group_download_confirm">Download</string>
+    <string name="settings_finished_downloads_title">Remove finished books</string>
+    <string name="settings_finished_downloads_description">Downloaded books you have finished are removed from the phone after this delay. Listening again keeps them. Your progress and the server are not affected.</string>
+    <string name="settings_finished_downloads_off">Never</string>
+    <string name="settings_finished_downloads_one_day">24 hours after finishing</string>
+    <string name="settings_finished_downloads_one_week">7 days after finishing</string>
+    <string name="announcement_finished_downloads_removed">Finished books removed from the phone: %1$d</string>
     <plurals name="downloads_space_summary">
         <item quantity="one">%1$d book downloaded, %2$s used, %3$s free</item>
         <item quantity="other">%1$d books downloaded, %2$s used, %3$s free</item>

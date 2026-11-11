@@ -71,6 +71,7 @@ class LissenMediaProviderTest {
         cachedBookmarkProvider,
         conditionalCache,
         networkService,
+        io.mockk.mockk(relaxed = true),
       )
   }
 

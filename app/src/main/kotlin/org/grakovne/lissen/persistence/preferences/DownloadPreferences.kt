@@ -1,6 +1,7 @@
 package org.grakovne.lissen.persistence.preferences
 
 import com.squareup.moshi.Types
+import org.grakovne.lissen.common.FinishedDownloadsRetention
 import org.grakovne.lissen.common.NetworkTypeAutoCache
 import org.grakovne.lissen.common.moshi
 import org.grakovne.lissen.domain.DownloadOption
@@ -54,6 +55,31 @@ class DownloadPreferences
         else -> store.putString(KEY_PREFERRED_AUTO_DOWNLOAD, option.makeId())
       }
 
+    fun getFinishedDownloadsRetention(): FinishedDownloadsRetention =
+      store
+        .getString(KEY_FINISHED_DOWNLOADS_RETENTION, FinishedDownloadsRetention.OFF.name)
+        ?.let { runCatching { FinishedDownloadsRetention.valueOf(it) }.getOrNull() }
+        ?: FinishedDownloadsRetention.OFF
+
+    fun saveFinishedDownloadsRetention(retention: FinishedDownloadsRetention) =
+      store.putString(KEY_FINISHED_DOWNLOADS_RETENTION, retention.name)
+
+    /** Finished downloaded books waiting to be removed: book id to the time it was finished. */
+    fun getPendingFinishedDeletions(): Map<String, Long> =
+      store
+        .getString(KEY_PENDING_FINISHED_DELETIONS, null)
+        .orEmpty()
+        .lineSequence()
+        .mapNotNull { line ->
+          val id = line.substringBeforeLast('=', "")
+          val finishedAt = line.substringAfterLast('=', "").toLongOrNull()
+          if (id.isNotEmpty() && finishedAt != null) id to finishedAt else null
+        }.toMap()
+
+    fun savePendingFinishedDeletions(pending: Map<String, Long>) {
+      store.putString(KEY_PENDING_FINISHED_DELETIONS, pending.entries.joinToString("\n") { "${it.key}=${it.value}" })
+    }
+
     fun getDownloadChaptersCount(): Int = store.getInt(KEY_DOWNLOAD_CHAPTERS_COUNT, DEFAULT_DOWNLOAD_CHAPTERS_COUNT)
 
     fun saveDownloadChaptersCount(count: Int) = store.putInt(KEY_DOWNLOAD_CHAPTERS_COUNT, count)
@@ -75,6 +101,8 @@ class DownloadPreferences
       private const val KEY_PREFERRED_AUTO_DOWNLOAD_NETWORK_TYPE = "preferred_auto_download_network_type"
       private const val KEY_PREFERRED_AUTO_DOWNLOAD_LIBRARY_TYPE = "preferred_auto_download_library_type"
       private const val KEY_DOWNLOAD_CHAPTERS_COUNT = "download_chapters_count"
+      private const val KEY_FINISHED_DOWNLOADS_RETENTION = "finished_downloads_retention"
+      private const val KEY_PENDING_FINISHED_DELETIONS = "pending_finished_deletions"
       private const val KEY_DOWNLOAD_STORAGE_PATH = "download_storage_path"
       private const val DEFAULT_DOWNLOAD_CHAPTERS_COUNT = 5
     }

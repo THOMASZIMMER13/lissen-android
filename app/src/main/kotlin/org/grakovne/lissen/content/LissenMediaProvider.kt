@@ -9,6 +9,7 @@ import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.common.NetworkService
+import org.grakovne.lissen.content.cache.persistent.FinishedDownloadsCleaner
 import org.grakovne.lissen.content.cache.persistent.LocalCacheRepository
 import org.grakovne.lissen.content.cache.temporary.CachedBookmarkProvider
 import org.grakovne.lissen.content.cache.temporary.CachedCoverProvider
@@ -46,6 +47,7 @@ class LissenMediaProvider
     private val cachedBookmarkProvider: CachedBookmarkProvider,
     private val conditionalCache: ConditionalCache,
     private val networkService: NetworkService,
+    private val finishedDownloads: FinishedDownloadsCleaner,
   ) {
     suspend fun dropBookmark(bookmark: Bookmark) {
       Timber.d("Dropping bookmark for ${bookmark.libraryItemId} at position=${bookmark.totalPosition.toInt()}s")
@@ -177,10 +179,16 @@ class LissenMediaProvider
       providePreferredChannel().fetchRecentlyAddedBooks(libraryId)
 
     /** Marks a book finished on the server; it leaves "Continue listening". */
-    suspend fun markAsFinished(itemId: String): OperationResult<Unit> = providePreferredChannel().markAsFinished(itemId)
+    suspend fun markAsFinished(itemId: String): OperationResult<Unit> =
+      providePreferredChannel()
+        .markAsFinished(itemId)
+        .also { if (it is OperationResult.Success) finishedDownloads.onBookFinished(itemId) }
 
-    /** Marks a book not finished again on the server, keeping its position. */
-    suspend fun markAsUnfinished(itemId: String): OperationResult<Unit> = providePreferredChannel().markAsUnfinished(itemId)
+    /** Marks a book not finished again on the server, keeping its position (and its download). */
+    suspend fun markAsUnfinished(itemId: String): OperationResult<Unit> =
+      providePreferredChannel()
+        .markAsUnfinished(itemId)
+        .also { if (it is OperationResult.Success) finishedDownloads.keep(itemId) }
 
     /** Takes a book off "Continue listening" on the server, keeping its position. */
     suspend fun removeFromContinueListening(itemId: String): OperationResult<Unit> =

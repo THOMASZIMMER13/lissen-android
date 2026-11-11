@@ -313,6 +313,12 @@
     <string name="group_download_confirm_title">Télécharger %1$d livres ?</string>
     <string name="group_download_confirm_text">%1$s : %2$d livres vont être téléchargés. Ceux déjà téléchargés sont ignorés.</string>
     <string name="group_download_confirm">Télécharger</string>
+    <string name="settings_finished_downloads_title">Supprimer les livres terminés</string>
+    <string name="settings_finished_downloads_description">Les livres téléchargés que vous avez terminés sont supprimés du téléphone après ce délai. Les réécouter les conserve. Votre progression et le serveur ne sont pas touchés.</string>
+    <string name="settings_finished_downloads_off">Jamais</string>
+    <string name="settings_finished_downloads_one_day">24 heures après la fin</string>
+    <string name="settings_finished_downloads_one_week">7 jours après la fin</string>
+    <string name="announcement_finished_downloads_removed">Livres terminés supprimés du téléphone : %1$d</string>
     <plurals name="downloads_space_summary">
         <item quantity="one">%1$d livre téléchargé, %2$s utilisés, %3$s libres</item>
         <item quantity="many">%1$d livres téléchargés, %2$s utilisés, %3$s libres</item>
