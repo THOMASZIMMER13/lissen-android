@@ -9,13 +9,16 @@ import androidx.paging.PagingSource
 import androidx.paging.cachedIn
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -28,6 +31,7 @@ import org.grakovne.lissen.content.cache.persistent.CachingSessionRegistry
 import org.grakovne.lissen.content.cache.persistent.ContentCachingManager
 import org.grakovne.lissen.content.cache.persistent.ContentCachingProgress
 import org.grakovne.lissen.content.cache.persistent.DownloadStarter
+import org.grakovne.lissen.content.cache.persistent.DownloadsSpace
 import org.grakovne.lissen.content.cache.persistent.LocalCacheRepository
 import org.grakovne.lissen.content.cache.temporary.CachedCoverProvider
 import org.grakovne.lissen.content.cache.temporary.SeriesCoverProvider
@@ -178,6 +182,19 @@ class CachingModelView
       contentCachingManager
         .provideCachedBookIds()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptySet())
+
+    /**
+     * The space the downloads take and what is left, measured again when a book is added or
+     * removed and when a download starts or ends (its files grow meanwhile).
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val downloadsSpace: StateFlow<DownloadsSpace?> =
+      combine(
+        contentCachingManager.provideCachedBookIds(),
+        _activeProgress.map { it.keys }.distinctUntilChanged(),
+      ) { ids, _ -> ids }
+        .mapLatest { contentCachingManager.measureDownloads(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     suspend fun dropCache(bookId: String) {
       Timber.d("User action: dropCache $bookId")

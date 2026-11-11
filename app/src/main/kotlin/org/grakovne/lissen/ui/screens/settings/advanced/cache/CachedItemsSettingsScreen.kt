@@ -1,5 +1,6 @@
 package org.grakovne.lissen.ui.screens.settings.advanced.cache
 
+import android.text.format.Formatter
 import android.view.View
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -55,6 +56,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -76,6 +78,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import org.grakovne.lissen.R
 import org.grakovne.lissen.common.withHaptic
+import org.grakovne.lissen.content.cache.persistent.DownloadsSpace
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.PlayingChapter
 import org.grakovne.lissen.ui.components.AsyncShimmeringImage
@@ -108,6 +111,7 @@ fun CachedItemsSettingsScreen(
   val cachedItems = viewModel.libraryPager.collectAsLazyPagingItems()
   val allCachedItems by viewModel.allCachedItems.collectAsStateWithLifecycle()
   val activeDownloads by viewModel.activeDownloads.collectAsStateWithLifecycle()
+  val downloadsSpace by viewModel.downloadsSpace.collectAsStateWithLifecycle()
 
   // The grouped Downloads tab needs the full, unpaged list to build the Author -> Series tree.
   LaunchedEffect(grouped) {
@@ -157,6 +161,8 @@ fun CachedItemsSettingsScreen(
     },
   ) { innerPadding ->
     Column(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
+      downloadsSpace?.takeIf { it.bookCount > 0 }?.let { DownloadsSpaceSummary(it) }
+
       if (activeDownloads.isNotEmpty()) {
         DownloadingSection(activeDownloads = activeDownloads)
       }
@@ -276,6 +282,13 @@ private fun CachedItemComposable(
   // Precompute labels here (stringResource is not available inside the semantics lambda).
   val deleteSeriesLabel = stringResource(R.string.downloads_action_delete_series)
   val deleteAuthorLabel = stringResource(R.string.downloads_action_delete_author)
+  val space by viewModel.downloadsSpace.collectAsStateWithLifecycle()
+  val sizeText =
+    space
+      ?.bytesPerBook
+      ?.get(book.id)
+      ?.takeIf { it > 0 }
+      ?.let { Formatter.formatShortFileSize(context, it) }
   val seriesId = book.series.firstOrNull()?.id
   val authorName = book.author
 
@@ -382,6 +395,14 @@ private fun CachedItemComposable(
                 overflow = TextOverflow.Ellipsis,
               )
             }
+
+          // the space this book takes on the phone
+          sizeText?.let {
+            Text(
+              text = it,
+              style = typography.bodySmall.copy(color = colorScheme.onBackground.copy(alpha = 0.6f)),
+            )
+          }
         }
 
         Spacer(Modifier.width(spacing))
@@ -529,6 +550,25 @@ private suspend fun dropCache(
 private val thumbnailSize = 64.dp
 private val spacing = 16.dp
 private val chapterIndent = thumbnailSize + spacing
+
+/** The books and the space they take, above the list (read first by TalkBack). */
+@Composable
+private fun DownloadsSpaceSummary(space: DownloadsSpace) {
+  val context = LocalContext.current
+  Text(
+    text =
+      pluralStringResource(
+        R.plurals.downloads_space_summary,
+        space.bookCount,
+        space.bookCount,
+        Formatter.formatShortFileSize(context, space.usedBytes),
+        Formatter.formatShortFileSize(context, space.freeBytes),
+      ),
+    style = typography.bodyMedium,
+    color = colorScheme.onBackground,
+    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+  )
+}
 
 /**
  * "Downloading" section shown at the top of the Downloads tab: for each book being downloaded,

@@ -1,6 +1,7 @@
 package org.grakovne.lissen.content.cache.persistent
 
 import android.content.Context
+import android.os.StatFs
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flow
@@ -157,6 +158,27 @@ class ContentCachingManager
 
     /** The ids of every downloaded book, as one flow for a whole list. */
     fun provideCachedBookIds() = bookRepository.provideCachedBookIds()
+
+    /**
+     * The space taken by each downloaded book (its folder) and in all, and the space left on the
+     * storage that holds them (the internal storage or the SD card picked in the settings).
+     */
+    suspend fun measureDownloads(bookIds: Set<String>): DownloadsSpace =
+      withContext(Dispatchers.IO) {
+        val bytesPerBook = bookIds.associateWith { properties.provideBookCache(it).folderSize() }
+        val storage = properties.provideActiveStorage()
+        val freeBytes =
+          runCatching {
+            StatFs(generateSequence(storage) { it.parentFile }.first { it.exists() }.path).availableBytes
+          }.getOrDefault(0L)
+
+        DownloadsSpace(
+          bookCount = bookIds.size,
+          usedBytes = bytesPerBook.values.sum(),
+          freeBytes = freeBytes,
+          bytesPerBook = bytesPerBook,
+        )
+      }
 
     fun hasMetadataCached(
       mediaItemId: String,
