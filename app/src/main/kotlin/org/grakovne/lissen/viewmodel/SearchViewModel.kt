@@ -77,7 +77,8 @@ data class SearchFilters(
 ) {
   val active: Boolean get() = this != SearchFilters()
 
-  internal val fields: Set<MatchField> get() = field?.let { setOf(it) } ?: MatchField.entries.toSet()
+  // `this.field`: inside an accessor a bare `field` would be the property's own backing field
+  internal val fields: Set<MatchField> get() = this.field?.let { setOf(it) } ?: MatchField.entries.toSet()
 
   /** Whether book [id] passes the downloaded and listening-state filters (a book without progress is not started). */
   internal fun accepts(
