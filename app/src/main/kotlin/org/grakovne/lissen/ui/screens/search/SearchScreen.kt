@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import org.grakovne.lissen.R
 import org.grakovne.lissen.content.cache.persistent.CacheState
+import org.grakovne.lissen.content.progress.FinishedActionsViewModel
 import org.grakovne.lissen.content.search.MatchField
 import org.grakovne.lissen.domain.CacheStatus
 import org.grakovne.lissen.ui.navigation.AppNavigationService
@@ -57,6 +58,7 @@ fun SearchScreen(
   navController: AppNavigationService,
   viewModel: SearchViewModel = hiltViewModel(),
   cachingModelView: CachingModelView = hiltViewModel(),
+  finishedActions: FinishedActionsViewModel = hiltViewModel(),
 ) {
   // the downloaded books, one shared query for every result (as on Home)
   val cachedBookIds by cachingModelView.cachedBookIds.collectAsStateWithLifecycle()
@@ -124,6 +126,7 @@ fun SearchScreen(
             onToggleFavorite = { viewModel.toggleFavorite(book.id) },
             onDownload = { viewModel.download(book.id) },
             onRemoveDownload = { coroutineScope.launch { cachingModelView.dropCache(book.id) } },
+            finishedActions = finishedActions.takeIf { it.available() },
           )
         }
       }
@@ -197,7 +200,10 @@ private fun SearchResultRow(
   onToggleFavorite: () -> Unit,
   onDownload: () -> Unit,
   onRemoveDownload: () -> Unit,
+  finishedActions: FinishedActionsViewModel? = null,
 ) {
+  val markFinishedActionLabel = stringResource(R.string.home_action_mark_as_finished)
+  val markUnfinishedActionLabel = stringResource(R.string.action_mark_as_unfinished)
   // a download of this book running now, as on Home: its percentage, and no second "Download"
   val cacheState by remember(item.id) { cachingModelView.getProgress(item.id) }
     .collectAsStateWithLifecycle(initialValue = CacheState(CacheStatus.Idle))
@@ -263,6 +269,19 @@ private fun SearchResultRow(
                     onDownload()
                     true
                   }
+                }
+              },
+              // finished / not finished (only passed for a books library)
+              finishedActions?.let { finished ->
+                CustomAccessibilityAction(markFinishedActionLabel) {
+                  finished.markAsFinished(item.id, item.title)
+                  true
+                }
+              },
+              finishedActions?.let { finished ->
+                CustomAccessibilityAction(markUnfinishedActionLabel) {
+                  finished.markAsUnfinished(item.id, item.title)
+                  true
                 }
               },
             )

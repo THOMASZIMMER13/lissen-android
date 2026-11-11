@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.MaterialTheme.typography
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -42,9 +43,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.text.HtmlCompat
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.Flow
 import org.grakovne.lissen.R
+import org.grakovne.lissen.content.progress.FinishedActionsViewModel
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.ui.components.LissenModalBottomSheet
@@ -62,6 +65,7 @@ fun MediaDetailComposable(
   playingViewModel: PlayerViewModel,
   settingsViewModel: SettingsViewModel,
   navController: AppNavigationService,
+  finishedActions: FinishedActionsViewModel = hiltViewModel(),
 ) {
   // The position ticks every 500 ms: only the two small pieces below that show it read it, to
   // the second, so the rest of this sheet does not recompose with it.
@@ -208,6 +212,18 @@ fun MediaDetailComposable(
               textValue = it,
             )
           }
+      }
+
+      // Finished / not finished for this book: buttons here, where the book's details are.
+      if (playingBook != null && libraryType == LibraryType.LIBRARY) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+          TextButton(onClick = { finishedActions.markAsFinished(playingBook.id, playingBook.title) }) {
+            Text(stringResource(R.string.home_action_mark_as_finished))
+          }
+          TextButton(onClick = { finishedActions.markAsUnfinished(playingBook.id, playingBook.title) }) {
+            Text(stringResource(R.string.action_mark_as_unfinished))
+          }
+        }
       }
 
       if (null != totalDuration && libraryType == LibraryType.LIBRARY) {

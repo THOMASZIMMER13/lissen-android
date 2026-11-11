@@ -41,6 +41,7 @@ import kotlinx.coroutines.launch
 import org.grakovne.lissen.R
 import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.content.cache.persistent.CacheState
+import org.grakovne.lissen.content.progress.FinishedActionsViewModel
 import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.CacheStatus
 import org.grakovne.lissen.ui.components.AsyncShimmeringImage
@@ -61,7 +62,10 @@ fun BookComposable(
   onToggleFavorite: (() -> Unit)? = null,
   onDownload: (() -> Unit)? = null,
   cachingModelView: CachingModelView? = null,
+  finishedActions: FinishedActionsViewModel? = null,
 ) {
+  val markFinishedActionLabel = stringResource(R.string.home_action_mark_as_finished)
+  val markUnfinishedActionLabel = stringResource(R.string.action_mark_as_unfinished)
   val context = LocalContext.current
 
   // When a CachingModelView is supplied, the download action and the spoken state follow the
@@ -146,6 +150,21 @@ fun BookComposable(
                 )
               }
             }
+          }
+          // finished / not finished: books libraries only (the actions know)
+          finishedActions?.takeIf { it.available() }?.let { finished ->
+            actions.add(
+              CustomAccessibilityAction(markFinishedActionLabel) {
+                finished.markAsFinished(book.id, book.title)
+                true
+              },
+            )
+            actions.add(
+              CustomAccessibilityAction(markUnfinishedActionLabel) {
+                finished.markAsUnfinished(book.id, book.title)
+                true
+              },
+            )
           }
           if (actions.isNotEmpty()) {
             customActions = actions

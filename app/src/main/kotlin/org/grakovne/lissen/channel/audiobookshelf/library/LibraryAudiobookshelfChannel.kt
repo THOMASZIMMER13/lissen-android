@@ -199,6 +199,9 @@ class LibraryAudiobookshelfChannel
 
     override suspend fun markAsFinished(itemId: String): OperationResult<Unit> = dataRepository.markLibraryItemFinished(itemId)
 
+    override suspend fun markAsUnfinished(itemId: String): OperationResult<Unit> =
+      dataRepository.markLibraryItemFinished(itemId, finished = false)
+
     /** The server hides a progress by its own id, so the book's progress is read first. */
     override suspend fun removeFromContinueListening(itemId: String): OperationResult<Unit> =
       when (val progress = dataRepository.fetchLibraryItemProgress(itemId)) {

@@ -240,9 +240,13 @@ class AudioBookshelfRepository
         )
       }
 
-    suspend fun markLibraryItemFinished(itemId: String): OperationResult<Unit> =
+    /** Marks a book finished, or not finished again ([finished] = false keeps its position). */
+    suspend fun markLibraryItemFinished(
+      itemId: String,
+      finished: Boolean = true,
+    ): OperationResult<Unit> =
       audioBookShelfApiService.makeRequest {
-        it.updateLibraryItemProgress(itemId = itemId, request = MediaProgressUpdateRequest(isFinished = true))
+        it.updateLibraryItemProgress(itemId = itemId, request = MediaProgressUpdateRequest(isFinished = finished))
       }
 
     suspend fun removeFromContinueListening(progressId: String): OperationResult<Unit> =

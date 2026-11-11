@@ -299,6 +299,8 @@
     <string name="home_action_mark_as_finished">Marquer comme terminé</string>
     <string name="announcement_removed_from_continue_listening">%1$s retiré de Continuer l\'écoute</string>
     <string name="announcement_marked_as_finished">%1$s marqué comme terminé</string>
+    <string name="announcement_marked_as_unfinished">%1$s marqué comme non terminé</string>
+    <string name="action_mark_as_unfinished">Marquer comme non terminé</string>
     <string name="announcement_continue_listening_update_failed">Impossible : le serveur ne répond pas</string>
     <string name="home_offline_banner">Hors ligne : seuls les livres téléchargés sont affichés.</string>
     <string name="home_offline_nothing_downloaded">Hors ligne, et aucun livre n\'est encore téléchargé.</string>

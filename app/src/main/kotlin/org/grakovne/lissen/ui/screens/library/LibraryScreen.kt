@@ -76,6 +76,7 @@ import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.common.LibraryOrderingConfiguration
 import org.grakovne.lissen.common.NetworkService
 import org.grakovne.lissen.common.withHaptic
+import org.grakovne.lissen.content.progress.FinishedActionsViewModel
 import org.grakovne.lissen.domain.LibraryEntry
 import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.domain.RecentBook
@@ -108,6 +109,7 @@ fun LibraryScreen(
   playerViewModel: PlayerViewModel = hiltViewModel(),
   settingsViewModel: SettingsViewModel = hiltViewModel(),
   cachingModelView: CachingModelView = hiltViewModel(),
+  finishedActions: FinishedActionsViewModel = hiltViewModel(),
   imageLoader: ImageLoader,
   networkService: NetworkService,
   linkedSearchToken: String? = null,
@@ -553,6 +555,7 @@ fun LibraryScreen(
                       onToggleFavorite = { libraryViewModel.toggleFavorite(entry.book.id) },
                       onDownload = { libraryViewModel.download(entry.book.id) },
                       cachingModelView = cachingModelView,
+                      finishedActions = finishedActions,
                     )
                   }
 

@@ -179,6 +179,9 @@ class LissenMediaProvider
     /** Marks a book finished on the server; it leaves "Continue listening". */
     suspend fun markAsFinished(itemId: String): OperationResult<Unit> = providePreferredChannel().markAsFinished(itemId)
 
+    /** Marks a book not finished again on the server, keeping its position. */
+    suspend fun markAsUnfinished(itemId: String): OperationResult<Unit> = providePreferredChannel().markAsUnfinished(itemId)
+
     /** Takes a book off "Continue listening" on the server, keeping its position. */
     suspend fun removeFromContinueListening(itemId: String): OperationResult<Unit> =
       providePreferredChannel().removeFromContinueListening(itemId)

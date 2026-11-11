@@ -381,6 +381,8 @@
     <string name="home_action_mark_as_finished">Mark as finished</string>
     <string name="announcement_removed_from_continue_listening">%1$s removed from Continue listening</string>
     <string name="announcement_marked_as_finished">%1$s marked as finished</string>
+    <string name="announcement_marked_as_unfinished">%1$s marked as not finished</string>
+    <string name="action_mark_as_unfinished">Mark as not finished</string>
     <string name="announcement_continue_listening_update_failed">Not possible: the server does not answer</string>
     <string name="home_offline_banner">Offline: only downloaded books are shown.</string>
     <string name="home_offline_nothing_downloaded">Offline, and no book is downloaded yet.</string>

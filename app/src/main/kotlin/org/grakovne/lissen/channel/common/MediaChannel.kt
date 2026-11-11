@@ -98,6 +98,9 @@ interface MediaChannel {
   /** Marks a book finished on the server (it leaves "Continue listening"). Books only. */
   suspend fun markAsFinished(itemId: String): OperationResult<Unit> = OperationResult.Error(OperationError.UnsupportedError)
 
+  /** Marks a book not finished again on the server, keeping its position. Books only. */
+  suspend fun markAsUnfinished(itemId: String): OperationResult<Unit> = OperationResult.Error(OperationError.UnsupportedError)
+
   /** Takes a book off "Continue listening", keeping its position. Books only. */
   suspend fun removeFromContinueListening(itemId: String): OperationResult<Unit> = OperationResult.Error(OperationError.UnsupportedError)
 
