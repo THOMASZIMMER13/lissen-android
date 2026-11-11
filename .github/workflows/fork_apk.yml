@@ -128,3 +128,20 @@ jobs:
         with:
           name: unit-test-report-${{ env.short_sha }}
           path: app/build/reports/tests/testDebugUnitTest/
+
+      # Android Lint against app/lint-baseline.xml: only issues not in the baseline fail the run.
+      # Without a baseline file yet, lint writes one (lint.baselines.continue: without failing)
+      # and it is uploaded below, to be committed.
+      - name: Run Android Lint
+        if: success() || failure()
+        run: ./gradlew :app:lintDebug -Dlint.baselines.continue=true -Proom.schemaLocation=$GITHUB_WORKSPACE/app/schemas
+
+      - name: Upload lint report and baseline
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: lint-report-${{ env.short_sha }}
+          path: |
+            app/build/reports/lint-results-debug.html
+            app/lint-baseline.xml
+          if-no-files-found: ignore
