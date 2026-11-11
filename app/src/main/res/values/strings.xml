@@ -383,6 +383,17 @@
     <string name="announcement_marked_as_finished">%1$s marked as finished</string>
     <string name="announcement_marked_as_unfinished">%1$s marked as not finished</string>
     <string name="action_mark_as_unfinished">Mark as not finished</string>
+    <plurals name="library_action_download_group">
+        <item quantity="one">Download the book</item>
+        <item quantity="other">Download the %d books</item>
+    </plurals>
+    <string name="library_action_remove_group_downloads">Remove downloads</string>
+    <string name="announcement_group_download_started">Download started for %1$d books</string>
+    <string name="announcement_group_already_downloaded">All these books are already downloaded</string>
+    <string name="announcement_group_nothing_downloaded">None of these books is downloaded</string>
+    <string name="group_download_confirm_title">Download %1$d books?</string>
+    <string name="group_download_confirm_text">%1$s: %2$d books will be downloaded. Books already downloaded are skipped.</string>
+    <string name="group_download_confirm">Download</string>
     <string name="announcement_continue_listening_update_failed">Not possible: the server does not answer</string>
     <string name="home_offline_banner">Offline: only downloaded books are shown.</string>
     <string name="home_offline_nothing_downloaded">Offline, and no book is downloaded yet.</string>

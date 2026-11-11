@@ -35,6 +35,7 @@ import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.pullrefresh.PullRefreshIndicator
 import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MaterialTheme.colorScheme
@@ -57,7 +58,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -135,6 +138,57 @@ fun LibraryScreen(
 
   val preferredLibrary by settingsViewModel.preferredLibrary.collectAsStateWithLifecycle()
   val libraries by settingsViewModel.libraries.collectAsStateWithLifecycle()
+
+  // Whole series / author downloads: the downloaded books (to skip or remove them) and a group
+  // waiting for confirmation (more than GROUP_DOWNLOAD_CONFIRM_ABOVE books).
+  val cachedBookIds by cachingModelView.cachedBookIds.collectAsStateWithLifecycle()
+  var pendingGroupDownload by remember { mutableStateOf<Pair<LibraryEntry, Int>?>(null) }
+  val removeGroupDownloadsLabel = stringResource(R.string.library_action_remove_group_downloads)
+
+  // "Download the 12 books" / "Remove downloads", in the group row's TalkBack actions menu
+  @Composable
+  fun groupActions(
+    entry: LibraryEntry,
+    bookCount: Int,
+  ): List<CustomAccessibilityAction> {
+    val downloadLabel = pluralStringResource(R.plurals.library_action_download_group, bookCount, bookCount)
+    return listOf(
+      CustomAccessibilityAction(downloadLabel) {
+        when (bookCount > GROUP_DOWNLOAD_CONFIRM_ABOVE) {
+          true -> pendingGroupDownload = entry to bookCount
+          false -> libraryViewModel.downloadGroup(entry, cachedBookIds)
+        }
+        true
+      },
+      CustomAccessibilityAction(removeGroupDownloadsLabel) {
+        libraryViewModel.removeGroupDownloads(entry, cachedBookIds) { ids -> cachingModelView.dropCache(ids) }
+        true
+      },
+    )
+  }
+
+  pendingGroupDownload?.let { (entry, bookCount) ->
+    val groupName =
+      when (entry) {
+        is LibraryEntry.SeriesEntry -> entry.title
+        is LibraryEntry.AuthorEntry -> entry.name
+        is LibraryEntry.BookEntry -> entry.book.title
+      }
+    AlertDialog(
+      onDismissRequest = { pendingGroupDownload = null },
+      title = { Text(stringResource(R.string.group_download_confirm_title, bookCount)) },
+      text = { Text(stringResource(R.string.group_download_confirm_text, groupName, bookCount)) },
+      confirmButton = {
+        TextButton(onClick = {
+          pendingGroupDownload = null
+          libraryViewModel.downloadGroup(entry, cachedBookIds)
+        }) { Text(stringResource(R.string.group_download_confirm)) }
+      },
+      dismissButton = {
+        TextButton(onClick = { pendingGroupDownload = null }) { Text(stringResource(android.R.string.cancel)) }
+      },
+    )
+  }
 
   var preferredLibraryExpanded by remember { mutableStateOf(false) }
   var preferencesExpanded by remember { mutableStateOf(false) }
@@ -569,6 +623,7 @@ fun LibraryScreen(
                       navController = navController,
                       onToggle = { libraryViewModel.toggleGroup(entry) },
                       onPrefetch = { libraryViewModel.prefetchGroup(entry) },
+                      groupActions = groupActions(entry, entry.bookCount),
                     )
                   }
 
@@ -582,6 +637,7 @@ fun LibraryScreen(
                       navController = navController,
                       onToggle = { libraryViewModel.toggleGroup(entry) },
                       onPrefetch = { libraryViewModel.prefetchGroup(entry) },
+                      groupActions = groupActions(entry, entry.bookCount),
                     )
                   }
                 }
@@ -656,3 +712,6 @@ fun LibraryScreen(
 }
 
 private val RECENT_SECTION_SPACING = 14.dp
+
+// Above this many books, downloading a whole series or author asks first (some authors have dozens).
+private const val GROUP_DOWNLOAD_CONFIRM_ABOVE = 10

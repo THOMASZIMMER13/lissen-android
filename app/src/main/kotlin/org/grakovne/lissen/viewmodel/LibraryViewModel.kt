@@ -262,6 +262,54 @@ class LibraryViewModel
       groupLoading.remove(groupId)
     }
 
+    /** The books of a series (in reading order) or of an author, fetched once and kept. */
+    suspend fun fetchGroupBookList(entry: LibraryEntry): List<Book> {
+      fetchGroupBooks(entry, announceFailure = true)
+      return entry.groupId()?.let { groupBooks[it] }.orEmpty()
+    }
+
+    /**
+     * A whole series or author in one action: every book not downloaded yet, each started
+     * without its own announcement, then one for the group (its title for a single book).
+     */
+    fun downloadGroup(
+      entry: LibraryEntry,
+      alreadyDownloaded: Set<String>,
+    ) {
+      viewModelScope.launch {
+        val missing = fetchGroupBookList(entry).filter { it.id !in alreadyDownloaded }
+        if (missing.isEmpty()) {
+          announcements.announce(R.string.announcement_group_already_downloaded)
+          return@launch
+        }
+
+        val started = missing.filter { downloadStarter.quickDownload(it.id, announce = false) }
+        when (started.size) {
+          0 -> announcements.announce(R.string.announcement_download_start_failed)
+          1 -> announcements.announce(R.string.announcement_download_started, started.first().title)
+          else -> announcements.announce(R.string.announcement_group_download_started, started.size)
+        }
+      }
+    }
+
+    /** Removes the downloaded books of a series or author ([drop] deletes them), said once. */
+    fun removeGroupDownloads(
+      entry: LibraryEntry,
+      downloaded: Set<String>,
+      drop: suspend (List<String>) -> Unit,
+    ) {
+      viewModelScope.launch {
+        val ids = fetchGroupBookList(entry).map { it.id }.filter { it in downloaded }
+        if (ids.isEmpty()) {
+          announcements.announce(R.string.announcement_group_nothing_downloaded)
+          return@launch
+        }
+
+        drop(ids)
+        announcements.announce(R.string.announcement_downloads_removed)
+      }
+    }
+
     fun applyLinkedSearch(token: String) {
       Timber.d("User action: applyLinkedSearch")
       _searchToken.value = token

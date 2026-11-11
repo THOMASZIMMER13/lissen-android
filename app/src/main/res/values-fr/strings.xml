@@ -301,6 +301,18 @@
     <string name="announcement_marked_as_finished">%1$s marqué comme terminé</string>
     <string name="announcement_marked_as_unfinished">%1$s marqué comme non terminé</string>
     <string name="action_mark_as_unfinished">Marquer comme non terminé</string>
+    <plurals name="library_action_download_group">
+        <item quantity="one">Télécharger le livre</item>
+        <item quantity="many">Télécharger les %d livres</item>
+        <item quantity="other">Télécharger les %d livres</item>
+    </plurals>
+    <string name="library_action_remove_group_downloads">Supprimer les téléchargements</string>
+    <string name="announcement_group_download_started">Téléchargement lancé pour %1$d livres</string>
+    <string name="announcement_group_already_downloaded">Tous ces livres sont déjà téléchargés</string>
+    <string name="announcement_group_nothing_downloaded">Aucun de ces livres n\'est téléchargé</string>
+    <string name="group_download_confirm_title">Télécharger %1$d livres ?</string>
+    <string name="group_download_confirm_text">%1$s : %2$d livres vont être téléchargés. Ceux déjà téléchargés sont ignorés.</string>
+    <string name="group_download_confirm">Télécharger</string>
     <string name="announcement_continue_listening_update_failed">Impossible : le serveur ne répond pas</string>
     <string name="home_offline_banner">Hors ligne : seuls les livres téléchargés sont affichés.</string>
     <string name="home_offline_nothing_downloaded">Hors ligne, et aucun livre n\'est encore téléchargé.</string>

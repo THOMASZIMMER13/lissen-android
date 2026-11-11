@@ -38,6 +38,8 @@ class DownloadStarter
       item: DetailedItem,
       position: Double,
       option: DownloadOption,
+      // false for a group (a whole series or author): the group says its count once instead
+      announce: Boolean = true,
     ): Boolean {
       val task =
         ContentCachingTask(
@@ -56,7 +58,7 @@ class DownloadStarter
       val started = ContentCachingService.requestStart(context, intent)
 
       when (started) {
-        true -> announcements.announce(R.string.announcement_download_started, item.title)
+        true -> if (announce) announcements.announce(R.string.announcement_download_started, item.title)
 
         // the download screens show the failure, and the DownloadAnnouncer speaks it once
         false -> cacheProgress.emit(item.id, CacheState(CacheStatus.Error))
@@ -66,17 +68,22 @@ class DownloadStarter
     }
 
     /** The quick "Download" action of a row: the item is fetched, then downloaded per [quickDownloadPlan]. */
-    suspend fun quickDownload(itemId: String) {
+    suspend fun quickDownload(
+      itemId: String,
+      announce: Boolean = true,
+    ): Boolean =
       mediaProvider
         .fetchBook(itemId)
         .foldAsync(
           onSuccess = { item ->
             val plan = quickDownloadPlan(item, downloadPreferences.getDownloadChaptersCount())
-            start(item, plan.position, plan.option)
+            start(item, plan.position, plan.option, announce)
           },
-          onFailure = { announcements.announce(R.string.announcement_download_start_failed) },
+          onFailure = {
+            if (announce) announcements.announce(R.string.announcement_download_start_failed)
+            false
+          },
         )
-    }
   }
 
 /** What the quick "Download" action fetches, and from which position. */

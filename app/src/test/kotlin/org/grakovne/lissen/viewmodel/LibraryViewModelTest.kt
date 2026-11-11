@@ -328,6 +328,64 @@ class LibraryViewModelTest {
   }
 
   @Nested
+  inner class GroupDownloads {
+    private val library = Library(id = "lib-1", title = "Books", type = LibraryType.LIBRARY)
+    private val series =
+      LibraryEntry.SeriesEntry(
+        id = "ser-1",
+        title = "Dune",
+        author = "Frank Herbert",
+        bookCount = 3,
+        coverItemIds = emptyList(),
+      )
+
+    private fun book(id: String) = Book(id = id, subtitle = null, series = "Dune", title = "Title $id", author = "Frank Herbert")
+
+    @BeforeEach
+    fun seriesOfThree() {
+      every { preferences.getPreferredLibrary() } returns library
+      coEvery { mediaChannel.fetchSeriesItems("lib-1", "ser-1") } returns
+        OperationResult.Success(listOf(book("b1"), book("b2"), book("b3")))
+      coEvery { downloadStarter.quickDownload(any(), any()) } returns true
+    }
+
+    @Test
+    fun `only the books not downloaded yet are started, quietly, then said once`() {
+      viewModel.downloadGroup(series, alreadyDownloaded = setOf("b2"))
+
+      coVerify { downloadStarter.quickDownload("b1", false) }
+      coVerify { downloadStarter.quickDownload("b3", false) }
+      coVerify(exactly = 0) { downloadStarter.quickDownload("b2", any()) }
+      io.mockk.verify { announcements.announce(org.grakovne.lissen.R.string.announcement_group_download_started, 2) }
+    }
+
+    @Test
+    fun `a single book left is said by its title`() {
+      viewModel.downloadGroup(series, alreadyDownloaded = setOf("b1", "b2"))
+
+      io.mockk.verify { announcements.announce(org.grakovne.lissen.R.string.announcement_download_started, "Title b3") }
+    }
+
+    @Test
+    fun `a group already downloaded starts nothing and says so`() {
+      viewModel.downloadGroup(series, alreadyDownloaded = setOf("b1", "b2", "b3"))
+
+      coVerify(exactly = 0) { downloadStarter.quickDownload(any(), any()) }
+      io.mockk.verify { announcements.announce(org.grakovne.lissen.R.string.announcement_group_already_downloaded) }
+    }
+
+    @Test
+    fun `removing drops only the group's downloaded books`() {
+      var dropped: List<String> = emptyList()
+
+      viewModel.removeGroupDownloads(series, downloaded = setOf("b2", "other-book")) { dropped = it }
+
+      assertEquals(listOf("b2"), dropped)
+      io.mockk.verify { announcements.announce(org.grakovne.lissen.R.string.announcement_downloads_removed) }
+    }
+  }
+
+  @Nested
   inner class Search {
     @Test
     fun `updateSearch emits the new token`() {
