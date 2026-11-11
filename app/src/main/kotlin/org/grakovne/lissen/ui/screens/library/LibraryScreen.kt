@@ -40,6 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -127,6 +128,7 @@ fun LibraryScreen(
   val recentBookRefreshing by libraryViewModel.recentBookUpdating.collectAsStateWithLifecycle()
   val searchRequested by libraryViewModel.searchRequested.collectAsStateWithLifecycle()
   val searchToken by libraryViewModel.searchToken.collectAsStateWithLifecycle()
+  val libraryOffline by libraryViewModel.offline.collectAsStateWithLifecycle()
   val preparingError by playerViewModel.preparingError.collectAsStateWithLifecycle()
 
   val preferredLibrary by settingsViewModel.preferredLibrary.collectAsStateWithLifecycle()
@@ -415,11 +417,28 @@ fun LibraryScreen(
                 state = libraryListState,
                 color = colorScheme.onBackground.copy(alpha = scrollbarAlpha),
                 totalItems = libraryCount,
-                ignoreItems = listOf("recent_books", "library_title"),
+                ignoreItems = listOf("library_offline", "recent_books", "library_title"),
               ),
           contentPadding = PaddingValues(horizontal = 16.dp),
           horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+          // Without the server the list holds the downloaded books: said here, with Retry.
+          // Not a live region: the switch is announced once by the view model.
+          if (libraryOffline && searchRequested.not()) {
+            item(key = "library_offline", span = { GridItemSpan(maxLineSpan) }) {
+              Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                Text(
+                  text = stringResource(R.string.home_offline_banner),
+                  style = MaterialTheme.typography.bodyLarge,
+                  color = colorScheme.onSurfaceVariant,
+                )
+                TextButton(onClick = { libraryViewModel.refreshLibrary() }) {
+                  Text(stringResource(R.string.home_retry))
+                }
+              }
+            }
+          }
+
           item(key = "recent_books", span = { GridItemSpan(maxLineSpan) }) {
             val showRecent = recentVisible
 

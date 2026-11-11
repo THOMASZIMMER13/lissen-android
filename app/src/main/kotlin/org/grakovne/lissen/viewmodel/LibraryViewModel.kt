@@ -136,12 +136,28 @@ class LibraryViewModel
       Pager(
         config = pageConfig,
         pagingSourceFactory = {
-          val source = LibraryDefaultPagingSource(preferences, mediaChannel) { _totalCount.value = it }
+          val source =
+            LibraryDefaultPagingSource(
+              preferences = preferences,
+              mediaChannel = mediaChannel,
+              onOfflineChanged = ::onLibraryOfflineChanged,
+            ) { _totalCount.value = it }
           defaultPagingSource = source
 
           source
         },
       ).flow.cachedIn(viewModelScope)
+    }
+
+    // True while the list shows the downloaded books because the server is out of reach.
+    private val _offline = MutableStateFlow(false)
+    val offline: StateFlow<Boolean> = _offline.asStateFlow()
+
+    /** Said once when the list switches to the downloaded books; Retry (refreshLibrary) asks the server again. */
+    private fun onLibraryOfflineChanged(offline: Boolean) {
+      val switchedOffline = offline && _offline.value.not()
+      _offline.value = offline
+      if (switchedOffline) announcements.announce(R.string.announcement_home_offline)
     }
 
     fun requestSearch() {

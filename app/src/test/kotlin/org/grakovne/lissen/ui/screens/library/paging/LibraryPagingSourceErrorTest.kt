@@ -31,10 +31,11 @@ class LibraryPagingSourceErrorTest {
   private val refreshParams: LoadParams<Int> = LoadParams.Refresh(key = null, loadSize = 20, placeholdersEnabled = false)
 
   @Test
-  fun `default source surfaces network failure as load error`() =
+  fun `default source surfaces an expired session as load error`() =
     runTest {
+      // not a matter of reach: the downloaded books would only hide it
       coEvery { mediaChannel.fetchLibrary(any(), any(), any()) } returns
-        OperationResult.Error(OperationError.NetworkError)
+        OperationResult.Error(OperationError.Unauthorized)
 
       val source = LibraryDefaultPagingSource(preferences, mediaChannel) {}
 
@@ -42,7 +43,47 @@ class LibraryPagingSourceErrorTest {
 
       assertTrue(result is LoadResult.Error)
       val error = (result as LoadResult.Error).throwable as LibraryPagingException
-      assertEquals(OperationError.NetworkError, error.code)
+      assertEquals(OperationError.Unauthorized, error.code)
+    }
+
+  @Test
+  fun `without the server the downloaded books are listed, and the next pages stay local`() =
+    runTest {
+      val downloaded = Book(id = "d1", subtitle = null, series = null, title = "Downloaded", author = null)
+      coEvery { mediaChannel.fetchLibrary(any(), any(), any()) } returns OperationResult.Error(OperationError.NetworkError)
+      coEvery { mediaChannel.fetchDownloadedLibrary("lib-1", any(), any()) } returns
+        OperationResult.Success(PagedItems(items = listOf(LibraryEntry.BookEntry(downloaded)), currentPage = 0, totalItems = 1))
+
+      var offline = false
+      val source = LibraryDefaultPagingSource(preferences, mediaChannel, onOfflineChanged = { offline = it }) {}
+
+      val first = source.load(refreshParams)
+      source.load(LoadParams.Append(key = 1, loadSize = 20, placeholdersEnabled = false))
+
+      assertTrue(offline)
+      assertEquals(listOf("d1"), (first as LoadResult.Page).data.map { (it as LibraryEntry.BookEntry).book.id })
+      // one server attempt only: the next page went straight to the phone
+      io.mockk.coVerify(exactly = 1) { mediaChannel.fetchLibrary(any(), any(), any()) }
+      io.mockk.coVerify { mediaChannel.fetchDownloadedLibrary("lib-1", any(), 1) }
+    }
+
+  @Test
+  fun `a server that does not answer in time counts as out of reach`() =
+    runTest {
+      coEvery { mediaChannel.fetchLibrary(any(), any(), any()) } coAnswers {
+        kotlinx.coroutines.delay(60_000)
+        OperationResult.Success(PagedItems(items = emptyList(), currentPage = 0, totalItems = 0))
+      }
+      coEvery { mediaChannel.fetchDownloadedLibrary(any(), any(), any()) } returns
+        OperationResult.Success(PagedItems(items = emptyList(), currentPage = 0, totalItems = 0))
+
+      var offline = false
+      val source = LibraryDefaultPagingSource(preferences, mediaChannel, onOfflineChanged = { offline = it }) {}
+
+      source.load(refreshParams)
+
+      assertTrue(offline)
+      assertEquals(LIBRARY_SERVER_TIMEOUT_MS, testScheduler.currentTime)
     }
 
   @Test

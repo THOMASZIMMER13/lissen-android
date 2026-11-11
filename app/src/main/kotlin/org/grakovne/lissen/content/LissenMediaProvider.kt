@@ -183,6 +183,19 @@ class LissenMediaProvider
     suspend fun removeFromContinueListening(itemId: String): OperationResult<Unit> =
       providePreferredChannel().removeFromContinueListening(itemId)
 
+    /** The library's downloaded books, with the user's grouping: the Library tab offline. */
+    suspend fun fetchDownloadedLibrary(
+      libraryId: String,
+      pageSize: Int,
+      pageNumber: Int,
+    ): OperationResult<PagedItems<LibraryEntry>> =
+      localCacheRepository.fetchLibrary(
+        libraryId = libraryId,
+        pageSize = pageSize,
+        pageNumber = pageNumber,
+        libraryGrouping = preferences.getLibraryGrouping(),
+      )
+
     /** The downloaded books of the library in progress: Home's "continue listening" offline. */
     suspend fun fetchDownloadedRecentBooks(libraryId: String): OperationResult<List<RecentBook>> =
       localCacheRepository.fetchRecentListenedBooks(libraryId)
