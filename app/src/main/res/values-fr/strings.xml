@@ -302,7 +302,7 @@
     <string name="announcement_marked_as_unfinished">%1$s marqué comme non terminé</string>
     <string name="action_mark_as_unfinished">Marquer comme non terminé</string>
     <plurals name="library_action_download_group">
-        <item quantity="one">Télécharger le livre</item>
+        <item quantity="one">Télécharger %d livre</item>
         <item quantity="many">Télécharger les %d livres</item>
         <item quantity="other">Télécharger les %d livres</item>
     </plurals>

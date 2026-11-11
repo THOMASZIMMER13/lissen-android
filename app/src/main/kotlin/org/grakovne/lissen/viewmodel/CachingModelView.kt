@@ -189,8 +189,9 @@ class CachingModelView
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     val downloadsSpace: StateFlow<DownloadsSpace?> =
+      // on the shared list of downloaded books, not a second query
       combine(
-        contentCachingManager.provideCachedBookIds(),
+        cachedBookIds,
         _activeProgress.map { it.keys }.distinctUntilChanged(),
       ) { ids, _ -> ids }
         .mapLatest { contentCachingManager.measureDownloads(it) }
