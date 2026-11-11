@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.grakovne.lissen.common.EpisodeOrderingConfiguration
+import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.Bookmark
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.LibraryType
@@ -35,6 +36,9 @@ class PlayerViewModel
     private val libraryPreferences: LibraryPreferences,
   ) : ViewModel() {
     val book: StateFlow<DetailedItem?> = mediaRepository.playingBook
+
+    /** The next book of the series once the playing one has ended (null otherwise). */
+    val nextInSeries: StateFlow<Book?> = mediaRepository.nextInSeries
 
     /** The stored ordering of the item the screen shows, which may not be the playing one yet. */
     fun episodeOrdering(itemId: String): Flow<EpisodeOrderingConfiguration?> = libraryPreferences.episodeOrderingFlow.map { it[itemId] }

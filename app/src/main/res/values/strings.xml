@@ -403,6 +403,8 @@
     <string name="announcement_home_refreshed">Home refreshed</string>
     <string name="announcement_home_refresh_failed">Unable to refresh Home</string>
     <string name="announcement_book_finished">Book finished</string>
+    <string name="announcement_book_finished_next">Book finished. Next in the series: %1$s</string>
+    <string name="player_play_next_in_series">Play the next book: %1$s</string>
     <string name="announcement_episode_finished">Episode finished</string>
     <string name="export_config_include_custom_headers">Include custom headers (they may contain secrets, and the file is not encrypted)</string>
     <string name="announcement_ssl_bypass_not_imported">The Ignore SSL errors option was not imported. Turn it on in Connection settings if your server needs it.</string>

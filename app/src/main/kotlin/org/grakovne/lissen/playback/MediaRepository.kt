@@ -34,6 +34,8 @@ import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.content.ordering.ChapterOrdering
 import org.grakovne.lissen.content.ordering.ChapterOrdering.end
 import org.grakovne.lissen.content.ordering.ReorderPlanner
+import org.grakovne.lissen.content.series.NextInSeriesFinder
+import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.Bookmark
 import org.grakovne.lissen.domain.CurrentEpisodeTimerOption
 import org.grakovne.lissen.domain.DetailedItem
@@ -63,6 +65,7 @@ class MediaRepository
     private val eventBus: PlaybackEventBus,
     private val defaultTimerActivator: DefaultTimerActivator,
     private val announcements: AnnouncementBus,
+    private val nextInSeriesFinder: NextInSeriesFinder,
   ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private lateinit var mediaController: MediaController
@@ -91,6 +94,10 @@ class MediaRepository
     val totalPosition: StateFlow<Double> = _totalPosition.asStateFlow()
 
     private val _playingBook = MutableStateFlow<DetailedItem?>(null)
+
+    // the next book of the series once the playing one has ended; cleared when a book is loaded
+    private val _nextInSeries = MutableStateFlow<Book?>(null)
+    val nextInSeries: StateFlow<Book?> = _nextInSeries.asStateFlow()
     val playingBook: StateFlow<DetailedItem?> = _playingBook.asStateFlow()
 
     private val _mediaPreparingError = MutableStateFlow(false)
@@ -232,7 +239,7 @@ class MediaRepository
                     // the listener is told, instead of a silent jump back to the first chapter.
                     // Pressing play again restarts from the beginning (see play()).
                     mediaController.pause()
-                    announcements.announce(itemFinishedAnnouncement(_playingBook.value?.libraryType))
+                    announceItemFinished(_playingBook.value)
                   }
                 }
 
@@ -338,6 +345,7 @@ class MediaRepository
       _isPlaying.value = false
       _isPlaybackReady.value = false
       _playingBook.value = null
+      _nextInSeries.value = null
       preferences.clearPlayingItem(bookId)
     }
 
@@ -605,6 +613,7 @@ class MediaRepository
 
         _totalPosition.value = book.progress?.currentTime ?: 0.0
         _playingBook.value = book
+        _nextInSeries.value = null
         // readiness arrived outside the service: whatever rebuild was in flight is over
         queueRebuildInFlight = false
         _isPlaybackReady.value = true
@@ -631,6 +640,8 @@ class MediaRepository
         _isPlaying.value = false
 
         _playingBook.value = book
+
+        _nextInSeries.value = null
         preferences.savePlayingItem(book)
 
         eventBus.send(PlaybackCommand.PreparePlayback)
@@ -907,6 +918,22 @@ class MediaRepository
     fun release() {
       progressPoller.stop()
       MediaController.releaseFuture(futureController)
+    }
+
+    /**
+     * A book of a series that ends offers the next one: it is said ("Book finished. Next in the
+     * series: <title>") and kept for the player's "Play the next book". Nothing starts by itself.
+     */
+    private fun announceItemFinished(finished: DetailedItem?) {
+      scope.launch {
+        val next = finished?.let { nextInSeriesFinder.find(it) }
+        _nextInSeries.value = next
+
+        when (next) {
+          null -> announcements.announce(itemFinishedAnnouncement(finished?.libraryType))
+          else -> announcements.announce(R.string.announcement_book_finished_next, next.title)
+        }
+      }
     }
 
     private fun withMain(action: () -> Unit) {

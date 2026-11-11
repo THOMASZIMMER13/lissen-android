@@ -322,6 +322,8 @@
     <string name="announcement_home_refreshed">Accueil actualisé</string>
     <string name="announcement_home_refresh_failed">Impossible d\'actualiser l\'accueil</string>
     <string name="announcement_book_finished">Livre terminé</string>
+    <string name="announcement_book_finished_next">Livre terminé. Tome suivant : %1$s</string>
+    <string name="player_play_next_in_series">Écouter le tome suivant : %1$s</string>
     <string name="announcement_episode_finished">Épisode terminé</string>
     <string name="export_config_include_custom_headers">Inclure les en-têtes personnalisés (ils peuvent contenir des secrets, et le fichier n\'est pas chiffré)</string>
     <string name="announcement_ssl_bypass_not_imported">L\'option Ignorer les erreurs SSL n\'a pas été importée. Activez-la dans les réglages de connexion si votre serveur l\'exige.</string>
