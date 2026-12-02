@@ -83,6 +83,10 @@ fun MiniPlayerComposable(
   val openLabel = stringResource(R.string.a11y_open)
   val closeLabel = stringResource(R.string.mini_player_action_close)
 
+  // the second line: the chapter playing now, the author until there is one (upstream #559)
+  val currentChapterIndex by playerViewModel.currentChapterIndex.collectAsStateWithLifecycle()
+  val subtitle = provideMiniPlayerSubtitle(book, currentChapterIndex)
+
   var backgroundVisible by remember { mutableStateOf(true) }
 
   val dismissState =
@@ -197,7 +201,7 @@ fun MiniPlayerComposable(
             overflow = TextOverflow.Ellipsis,
           )
 
-          book.author?.let {
+          subtitle?.let {
             Text(
               text = it,
               style =
@@ -326,3 +330,18 @@ fun CloseActionBackground() {
     )
   }
 }
+
+/**
+ * The second line of the mini player: the chapter (or podcast episode) that is playing now,
+ * falling back to the author while there is no playable chapter yet - an empty book, a stale
+ * index of a previous item, or a chapter without a title (upstream GrakovNe/lissen-android#559).
+ */
+internal fun provideMiniPlayerSubtitle(
+  book: DetailedItem,
+  chapterIndex: Int,
+): String? =
+  book.chapters
+    .getOrNull(chapterIndex)
+    ?.title
+    ?.takeIf { it.isNotBlank() }
+    ?: book.author

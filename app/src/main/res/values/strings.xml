@@ -401,6 +401,10 @@
         <item quantity="other">%d books downloaded</item>
     </plurals>
     <string name="downloads_series_count_of_total">%1$d of %2$d downloaded</string>
+    <string name="rewind_on_pause_title">Rewind on pause</string>
+    <string name="rewind_on_pause_description">When playback is paused, it goes back a few seconds, to continue with what was said last</string>
+    <string name="rewind_on_pause_off">Off</string>
+    <string name="rewind_on_pause_seconds">%1$d seconds</string>
     <string name="action_play">Play</string>
     <string name="action_pause">Pause</string>
     <string name="announcement_quick_play">Playing: %1$s</string>

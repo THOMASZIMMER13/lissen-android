@@ -321,6 +321,10 @@
         <item quantity="other">%d livres téléchargés</item>
     </plurals>
     <string name="downloads_series_count_of_total">%1$d sur %2$d téléchargés</string>
+    <string name="rewind_on_pause_title">Retour en arrière à la pause</string>
+    <string name="rewind_on_pause_description">À chaque pause, la lecture recule de quelques secondes, pour reprendre sur ce qui vient d\'être dit</string>
+    <string name="rewind_on_pause_off">Désactivé</string>
+    <string name="rewind_on_pause_seconds">%1$d secondes</string>
     <string name="action_play">Lecture</string>
     <string name="action_pause">Pause</string>
     <string name="announcement_quick_play">Lecture : %1$s</string>
