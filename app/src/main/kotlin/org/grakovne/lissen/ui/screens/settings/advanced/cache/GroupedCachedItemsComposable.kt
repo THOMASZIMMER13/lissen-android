@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.MaterialTheme.typography
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
@@ -35,6 +36,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -45,6 +47,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.ImageLoader
 import coil3.request.ImageRequest
 import kotlinx.coroutines.launch
@@ -79,6 +83,9 @@ data class DownloadsSeriesGroup(
   val seriesName: String?,
   val books: List<DetailedItem>,
   val bookIds: List<String>,
+  // to ask the server how many books the whole series has ("4 of 7 downloaded")
+  val seriesId: String? = null,
+  val libraryId: String? = null,
 )
 
 /**
@@ -117,6 +124,8 @@ fun groupDownloads(
                     ?.toDoubleOrNull() ?: Double.MAX_VALUE
                 },
               bookIds = seriesBooks.map { it.id },
+              seriesId = seriesId,
+              libraryId = seriesBooks.first().libraryId,
             )
           }.sortedBy { it.seriesName?.lowercase() }
 
@@ -247,14 +256,21 @@ private fun AuthorHeaderRow(
       tint = colorScheme.onBackground,
     )
     Spacer(Modifier.width(12.dp))
-    Text(
-      text = author.authorName,
-      style = typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-      color = colorScheme.onBackground,
-      maxLines = 2,
-      overflow = TextOverflow.Ellipsis,
-      modifier = Modifier.weight(1f),
-    )
+    Column(modifier = Modifier.weight(1f)) {
+      Text(
+        text = author.authorName,
+        style = typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+        color = colorScheme.onBackground,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+      )
+      // how many of this author's books are on the phone
+      Text(
+        text = pluralStringResource(R.plurals.downloads_group_count, author.bookIds.size, author.bookIds.size),
+        style = typography.bodySmall,
+        color = colorScheme.onBackground.copy(alpha = 0.7f),
+      )
+    }
   }
 }
 
@@ -266,6 +282,7 @@ private fun SeriesHeaderRow(
   viewModel: CachingModelView,
   playerViewModel: PlayerViewModel,
   onChanged: () -> Unit,
+  seriesTotals: SeriesTotalsViewModel = hiltViewModel(),
 ) {
   val view: View = LocalView.current
   val scope = rememberCoroutineScope()
@@ -274,6 +291,11 @@ private fun SeriesHeaderRow(
   val collapsedLabel = stringResource(R.string.a11y_collapsed)
   val deleteSeriesLabel = stringResource(R.string.downloads_action_delete_series)
   val seriesTitle = series.seriesName ?: stringResource(R.string.downloads_group_no_series)
+  val totals by seriesTotals.totals.collectAsStateWithLifecycle()
+
+  LaunchedEffect(series.seriesId) {
+    series.seriesId?.let { seriesTotals.request(it, series.libraryId) }
+  }
 
   Row(
     modifier =
@@ -307,14 +329,25 @@ private fun SeriesHeaderRow(
       tint = colorScheme.onBackground.copy(alpha = 0.8f),
     )
     Spacer(Modifier.width(12.dp))
-    Text(
-      text = seriesTitle,
-      style = typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-      color = colorScheme.onBackground.copy(alpha = 0.9f),
-      maxLines = 2,
-      overflow = TextOverflow.Ellipsis,
-      modifier = Modifier.weight(1f),
-    )
+    Column(modifier = Modifier.weight(1f)) {
+      Text(
+        text = seriesTitle,
+        style = typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+        color = colorScheme.onBackground.copy(alpha = 0.9f),
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+      )
+      // "4 of 7 downloaded" once the server said how many the series has, else the count
+      Text(
+        text =
+          when (val total = series.seriesId?.let { totals[it] }) {
+            null -> pluralStringResource(R.plurals.downloads_group_count, series.bookIds.size, series.bookIds.size)
+            else -> stringResource(R.string.downloads_series_count_of_total, series.bookIds.size, total)
+          },
+        style = typography.bodySmall,
+        color = colorScheme.onBackground.copy(alpha = 0.7f),
+      )
+    }
   }
 }
 

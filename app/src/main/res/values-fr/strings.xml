@@ -315,6 +315,12 @@
     <string name="group_download_confirm_title">Télécharger %1$d livres ?</string>
     <string name="group_download_confirm_text">%1$s : %2$d livres vont être téléchargés. Ceux déjà téléchargés sont ignorés.</string>
     <string name="group_download_confirm">Télécharger</string>
+    <plurals name="downloads_group_count">
+        <item quantity="one">%d livre téléchargé</item>
+        <item quantity="many">%d livres téléchargés</item>
+        <item quantity="other">%d livres téléchargés</item>
+    </plurals>
+    <string name="downloads_series_count_of_total">%1$d sur %2$d téléchargés</string>
     <string name="log_viewer_title">Voir le journal</string>
     <string name="log_viewer_description">Les dernières entrées du journal d\'activité, dans l\'app</string>
     <string name="log_viewer_close">Fermer</string>

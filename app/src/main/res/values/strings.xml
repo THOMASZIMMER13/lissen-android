@@ -396,6 +396,11 @@
     <string name="group_download_confirm_title">Download %1$d books?</string>
     <string name="group_download_confirm_text">%1$s: %2$d books will be downloaded. Books already downloaded are skipped.</string>
     <string name="group_download_confirm">Download</string>
+    <plurals name="downloads_group_count">
+        <item quantity="one">%d book downloaded</item>
+        <item quantity="other">%d books downloaded</item>
+    </plurals>
+    <string name="downloads_series_count_of_total">%1$d of %2$d downloaded</string>
     <string name="log_viewer_title">View the log</string>
     <string name="log_viewer_description">The last entries of the activity log, in the app</string>
     <string name="log_viewer_close">Close</string>
