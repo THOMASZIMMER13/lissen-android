@@ -248,7 +248,7 @@ class LibraryViewModel
         onSuccess = { books ->
           val ordered =
             when (entry) {
-              is LibraryEntry.SeriesEntry -> books.sortedBySeriesPosition()
+              is LibraryEntry.SeriesEntry -> books.sortedBySeriesPosition(entry.title)
               else -> books
             }
           groupBooks[groupId] = ordered

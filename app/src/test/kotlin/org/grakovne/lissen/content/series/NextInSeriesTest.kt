@@ -38,6 +38,16 @@ class NextInSeriesTest {
     }
 
     @Test
+    fun `a book in several series is ordered by this series' number`() {
+      // "Ryanverse #7, Jack Ryan #2": second in Jack Ryan, whatever its Ryanverse number
+      val first = Book(id = "jr1", subtitle = null, series = "Ryanverse #9, Jack Ryan #1", title = "One", author = null)
+      val second = Book(id = "jr2", subtitle = null, series = "Ryanverse #7, Jack Ryan #2", title = "Two", author = null)
+      val third = Book(id = "jr3", subtitle = null, series = "Ryanverse #3, Jack Ryan #3", title = "Three", author = null)
+
+      assertEquals("jr2", nextInSeries(listOf(third, second, first), "jr1", seriesName = "Jack Ryan")?.id)
+    }
+
+    @Test
     fun `the last book, or one not in the series, has no next`() {
       val books = listOf(tome("1"), tome("2"))
 

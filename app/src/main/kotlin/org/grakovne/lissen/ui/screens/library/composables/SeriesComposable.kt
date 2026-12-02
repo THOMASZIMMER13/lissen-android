@@ -168,7 +168,7 @@ fun SeriesComposable(
           }
 
           else -> {
-            val sequences = books.mapIndexed { index, book -> book.seriesSequence() ?: "${index + 1}" }
+            val sequences = books.mapIndexed { index, book -> book.seriesSequence(series.title) ?: "${index + 1}" }
             val widthReserve = "0".repeat(sequences.maxOfOrNull { it.length } ?: 1)
 
             books.forEachIndexed { index, book ->

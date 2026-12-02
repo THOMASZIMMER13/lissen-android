@@ -14,8 +14,10 @@ import javax.inject.Singleton
 internal fun nextInSeries(
   books: List<Book>,
   currentId: String,
+  // a book in several series carries one number per series: this series' one orders them
+  seriesName: String? = null,
 ): Book? {
-  val ordered = books.sortedBySeriesPosition()
+  val ordered = books.sortedBySeriesPosition(seriesName)
   val index = ordered.indexOfFirst { it.id == currentId }
   return if (index < 0) null else ordered.getOrNull(index + 1)
 }
@@ -36,7 +38,8 @@ class NextInSeriesFinder
     suspend fun find(book: DetailedItem): Book? {
       if (book.libraryType == LibraryType.PODCAST) return null
 
-      val seriesId = book.series.firstNotNullOfOrNull { it.id } ?: return null
+      val series = book.series.firstOrNull { it.id != null } ?: return null
+      val seriesId = series.id ?: return null
       val libraryId = book.libraryId ?: preferences.getPreferredLibrary()?.id ?: return null
 
       val fromServer =
@@ -48,7 +51,7 @@ class NextInSeriesFinder
           ?: mediaProvider.fetchDownloadedSeriesItems(libraryId, seriesId).fold({ it }, { null })
           ?: return null
 
-      return nextInSeries(books, book.id)
+      return nextInSeries(books, book.id, series.name)
     }
   }
 
