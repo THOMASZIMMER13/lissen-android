@@ -17,15 +17,15 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
 class QuickPlayTest {
-  private val playingBook = MutableStateFlow<DetailedItem?>(null)
-  private val isPlaying = MutableStateFlow(false)
-  private val ready = MutableStateFlow(false)
+  private val playingBookFlow = MutableStateFlow<DetailedItem?>(null)
+  private val isPlayingFlow = MutableStateFlow(false)
+  private val readyFlow = MutableStateFlow(false)
 
   private val repository =
     mockk<MediaRepository>(relaxed = true) {
-      every { this@mockk.playingBook } returns playingBook
-      every { this@mockk.isPlaying } returns isPlaying
-      every { isPlaybackReady } returns ready
+      every { this@mockk.playingBook } returns playingBookFlow
+      every { this@mockk.isPlaying } returns isPlayingFlow
+      every { isPlaybackReady } returns readyFlow
     }
   private val provider = mockk<LissenMediaProvider>()
   private val announcements = mockk<AnnouncementBus>(relaxed = true)
@@ -43,8 +43,8 @@ class QuickPlayTest {
   @Test
   fun `the book already prepared and paused resumes, without fetching it again`() =
     runBlocking {
-      playingBook.value = book("b1")
-      ready.value = true
+      playingBookFlow.value = book("b1")
+      readyFlow.value = true
 
       quickPlay.play("b1", "Dune")
 
@@ -56,8 +56,8 @@ class QuickPlayTest {
   @Test
   fun `another book is fetched and played at its position`() =
     runBlocking {
-      playingBook.value = book("b1")
-      ready.value = true
+      playingBookFlow.value = book("b1")
+      readyFlow.value = true
       val other = book("b2")
       coEvery { provider.fetchBook("b2") } returns OperationResult.Success(other)
 
@@ -80,7 +80,7 @@ class QuickPlayTest {
 
   @Test
   fun `pause stops what plays and says it`() {
-    isPlaying.value = true
+    isPlayingFlow.value = true
 
     quickPlay.pause("Dune")
 
