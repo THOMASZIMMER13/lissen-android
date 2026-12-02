@@ -11,10 +11,12 @@ import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.Library
 import org.grakovne.lissen.domain.LibraryEntry
 import org.grakovne.lissen.domain.LibraryType
+import org.grakovne.lissen.domain.ListeningState
 import org.grakovne.lissen.domain.PagedItems
 import org.grakovne.lissen.domain.PlaybackProgress
 import org.grakovne.lissen.domain.PlaybackSession
 import org.grakovne.lissen.domain.RecentBook
+import org.grakovne.lissen.domain.SearchIndexPage
 import org.grakovne.lissen.domain.asLibraryEntries
 import java.io.File
 
@@ -81,6 +83,36 @@ interface MediaChannel {
     query: String,
     limit: Int,
   ): OperationResult<List<Book>>
+
+  /**
+   * One page of every book of the library with its searchable fields, for the in-app search
+   * index: by title, or the most recently added first when [newestFirst]. Libraries without an
+   * index (podcasts) answer UnsupportedError.
+   */
+  suspend fun fetchSearchIndexPage(
+    libraryId: String,
+    pageSize: Int,
+    pageNumber: Int,
+    newestFirst: Boolean = false,
+  ): OperationResult<SearchIndexPage> = OperationResult.Error(OperationError.UnsupportedError)
+
+  /** Marks a book finished on the server (it leaves "Continue listening"). Books only. */
+  suspend fun markAsFinished(itemId: String): OperationResult<Unit> = OperationResult.Error(OperationError.UnsupportedError)
+
+  /**
+   * The listening state of every book the listener has started or finished, in one request
+   * (a book missing from it is not started). Books only.
+   */
+  suspend fun fetchListeningStates(): OperationResult<Map<String, ListeningState>> = OperationResult.Error(OperationError.UnsupportedError)
+
+  /** Marks a book not finished again on the server, keeping its position. Books only. */
+  suspend fun markAsUnfinished(itemId: String): OperationResult<Unit> = OperationResult.Error(OperationError.UnsupportedError)
+
+  /** Takes a book off "Continue listening", keeping its position. Books only. */
+  suspend fun removeFromContinueListening(itemId: String): OperationResult<Unit> = OperationResult.Error(OperationError.UnsupportedError)
+
+  /** Recently added books for the Home "New" shelf. Empty by default (e.g. for podcasts). */
+  suspend fun fetchRecentlyAddedBooks(libraryId: String): OperationResult<List<Book>> = OperationResult.Success(emptyList())
 
   suspend fun fetchLibraries(): OperationResult<List<Library>>
 

@@ -93,7 +93,7 @@ internal class LocalFallbackDataSource(
           onFailure = { dataSpec.uri },
         )
 
-    Timber.d("Resolved Uri: $resolvedUri for itemId = $itemId and fileId = $fileId")
+    Timber.d("Resolved ${resolvedUri.scheme} uri for itemId = $itemId and fileId = $fileId")
 
     val spec =
       dataSpec

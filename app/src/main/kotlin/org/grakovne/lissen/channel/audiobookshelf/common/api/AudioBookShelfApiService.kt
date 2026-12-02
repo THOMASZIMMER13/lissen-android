@@ -51,10 +51,18 @@ class AudioBookShelfApiService
     ): R {
       val accessToken = session.getAccessToken()
 
-      val result =
+      val firstResult =
         getClientInstance()
           ?.let { call.invoke(it) }
           ?: return networkError()
+
+      // the address in use did not answer: a backup address of the same server, if one does,
+      // and the request once more there
+      val result =
+        when (failureCode(firstResult) == OperationError.NetworkError && hostProvider.failover() != null) {
+          true -> getClientInstance()?.let { call.invoke(it) } ?: firstResult
+          false -> firstResult
+        }
 
       if (failureCode(result) == OperationError.Unauthorized) {
         Timber.d("Request returned 401, refreshing token and retrying")

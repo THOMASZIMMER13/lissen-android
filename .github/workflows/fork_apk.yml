@@ -1,0 +1,174 @@
+name: Fork APK
+
+# Builds an installable APK of this accessible fork on GitHub-hosted runners, for every push
+# on any branch (and on demand). The upstream workflows (app_build.yml, instrumented_tests.yml)
+# need the original author's self-hosted runner and are skipped outside the upstream repository.
+
+on:
+  push:
+    branches: [ "**" ]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    if: github.repository != 'GrakovNe/lissen-android'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # writes the "lisio-latest" release the app updates itself from
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set Up JDK
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'zulu'
+          java-version: '25'
+
+      # Accepts the SDK licences so AGP can download compileSdk 37 / build-tools 37.0.0 itself.
+      # The action's default package list includes the obsolete "tools" package, which no longer
+      # exists in the SDK repository and makes sdkmanager fail, so only platform-tools is listed.
+      - name: Set Up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Change wrapper permissions
+        run: chmod +x ./gradlew
+
+      - name: Set short commit id
+        run: echo "short_sha=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
+
+      # Preview APK: always built, installable as "Lissen Access (aperçu)" next to any other
+      # install (its own application id). Signed with the fixed preview key when the PREVIEW_*
+      # secrets exist (Settings > Secrets and variables > Actions: PREVIEW_KEYSTORE_BASE64, the
+      # .jks file in base64, PREVIEW_STORE_PASSWORD, PREVIEW_KEY_ALIAS, PREVIEW_KEY_PASSWORD), so
+      # a new preview installs over the previous one and keeps its data; otherwise with the
+      # runner's throwaway debug key, and the previous preview must be uninstalled first.
+      - name: Build preview APK
+        env:
+          PREVIEW_KEYSTORE_BASE64: ${{ secrets.PREVIEW_KEYSTORE_BASE64 }}
+          PREVIEW_STORE_PASSWORD: ${{ secrets.PREVIEW_STORE_PASSWORD }}
+          PREVIEW_KEY_ALIAS: ${{ secrets.PREVIEW_KEY_ALIAS }}
+          PREVIEW_KEY_PASSWORD: ${{ secrets.PREVIEW_KEY_PASSWORD }}
+        run: |
+          args=("-Proom.schemaLocation=$GITHUB_WORKSPACE/app/schemas")
+          if [ -n "$PREVIEW_KEYSTORE_BASE64" ]; then
+            echo "$PREVIEW_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/preview.jks"
+            args+=(
+              "-PPREVIEW_STORE_FILE=$RUNNER_TEMP/preview.jks"
+              "-PPREVIEW_STORE_PASSWORD=$PREVIEW_STORE_PASSWORD"
+              "-PPREVIEW_KEY_ALIAS=$PREVIEW_KEY_ALIAS"
+              "-PPREVIEW_KEY_PASSWORD=$PREVIEW_KEY_PASSWORD"
+            )
+          else
+            echo "No preview signing secrets: signed with a throwaway key (uninstall the previous preview first)."
+          fi
+          ./gradlew :app:assemblePreview "${args[@]}"
+          rm -f "$RUNNER_TEMP/preview.jks"
+
+      - name: Upload preview APK
+        uses: actions/upload-artifact@v5
+        with:
+          name: lissen-access-preview-${{ env.short_sha }}
+          path: app/build/outputs/apk/preview/*.apk
+
+      # Room writes the exported schema of a new database version during the build; it is
+      # published so the JSON can be committed (migration tests read it).
+      - name: Upload Room schemas
+        uses: actions/upload-artifact@v5
+        with:
+          name: room-schemas-${{ env.short_sha }}
+          path: app/schemas/
+
+      # Signed release APK: only built when the signing secrets are configured in the repository
+      # (Settings > Secrets and variables > Actions): RELEASE_KEYSTORE_BASE64 (the .jks file in
+      # base64), RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD.
+      - name: Build signed release APK
+        id: release
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$RELEASE_KEYSTORE_BASE64" ]; then
+            echo "No signing secrets configured: skipping the release APK."
+            echo "built=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          ./gradlew :app:assembleRelease \
+            -Proom.schemaLocation=$GITHUB_WORKSPACE/app/schemas \
+            -PRELEASE_STORE_FILE="$RUNNER_TEMP/release.jks" \
+            -PRELEASE_STORE_PASSWORD="$RELEASE_STORE_PASSWORD" \
+            -PRELEASE_KEY_ALIAS="$RELEASE_KEY_ALIAS" \
+            -PRELEASE_KEY_PASSWORD="$RELEASE_KEY_PASSWORD"
+          rm -f "$RUNNER_TEMP/release.jks"
+          echo "built=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload release APK
+        if: steps.release.outputs.built == 'true'
+        uses: actions/upload-artifact@v5
+        with:
+          name: lissen-access-release-${{ env.short_sha }}
+          path: app/build/outputs/apk/release/*.apk
+
+      # Runs after the APK upload so a failing test never hides the APK, while still marking
+      # the run as failed. On the debug variant: unit tests are only generated for the tested
+      # build type (AGP 9 default), so the preview build type has none of its own.
+      - name: Run unit tests
+        run: ./gradlew :app:testDebugUnitTest -Proom.schemaLocation=$GITHUB_WORKSPACE/app/schemas
+
+      - name: Upload unit test report
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: unit-test-report-${{ env.short_sha }}
+          path: app/build/reports/tests/testDebugUnitTest/
+
+      # Android Lint against app/lint-baseline.xml: only issues not in the baseline fail the run.
+      # Without a baseline file yet, lint writes one (lint.baselines.continue: without failing)
+      # and it is uploaded below, to be committed.
+      - name: Run Android Lint
+        if: success() || failure()
+        run: ./gradlew :app:lintDebug -Dlint.baselines.continue=true -Proom.schemaLocation=$GITHUB_WORKSPACE/app/schemas
+
+      - name: Upload lint report and baseline
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: lint-report-${{ env.short_sha }}
+          path: |
+            app/build/reports/lint-results-debug.html
+            app/lint-baseline.xml
+          if-no-files-found: ignore
+
+      # The tested preview APK ("Lisio", fixed key) becomes the "lisio-latest" release, from which
+      # the app updates itself (Settings > Update): only once the unit tests and lint passed, and
+      # only for the working branches. The release targets this commit, which the app compares
+      # with its own (BuildConfig.GIT_SHA).
+      - name: Publish lisio-latest release
+        if: success() && (github.ref_name == 'feat/bottom-navigation-tabs' || github.ref_name == 'main')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # builds run side by side: only the branch's latest commit publishes, so an older build
+          # finishing last never replaces a newer release
+          head=$(git ls-remote origin "refs/heads/${GITHUB_REF_NAME}" | cut -f1)
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "Not the latest commit of ${GITHUB_REF_NAME} (${head}), not published."
+            exit 0
+          fi
+          cp app/build/outputs/apk/preview/*.apk "$RUNNER_TEMP/Lisio.apk"
+          gh release delete lisio-latest --yes --cleanup-tag || true
+          gh release create lisio-latest "$RUNNER_TEMP/Lisio.apk" \
+            --target "$GITHUB_SHA" \
+            --title "Lisio" \
+            --notes "Lisio, commit ${GITHUB_SHA}" \
+            --prerelease

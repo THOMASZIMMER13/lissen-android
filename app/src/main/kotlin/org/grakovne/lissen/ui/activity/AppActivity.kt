@@ -7,17 +7,18 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.rememberNavController
 import coil3.ImageLoader
 import dagger.hilt.android.AndroidEntryPoint
 import org.grakovne.lissen.common.NetworkService
+import org.grakovne.lissen.common.announcement.AnnouncementBus
 import org.grakovne.lissen.persistence.preferences.AppearancePreferences
 import org.grakovne.lissen.persistence.preferences.PlaybackPreferences
 import org.grakovne.lissen.persistence.preferences.SessionPreferences
@@ -47,6 +48,9 @@ class AppActivity : ComponentActivity() {
   @Inject
   lateinit var networkService: NetworkService
 
+  @Inject
+  lateinit var announcementBus: AnnouncementBus
+
   private lateinit var appNavigationService: AppNavigationService
 
   @OptIn(ExperimentalComposeUiApi::class)
@@ -57,11 +61,11 @@ class AppActivity : ComponentActivity() {
     setContent {
       val colorScheme by appearancePreferences
         .colorSchemeFlow
-        .collectAsState(initial = appearancePreferences.getColorScheme())
+        .collectAsStateWithLifecycle(initialValue = appearancePreferences.getColorScheme())
 
       val materialYou by appearancePreferences
         .materialYouFlow
-        .collectAsState(initial = appearancePreferences.getMaterialYouColors())
+        .collectAsStateWithLifecycle(initialValue = appearancePreferences.getMaterialYouColors())
 
       LissenTheme(colorScheme, materialYou) {
         val navController = rememberNavController()
@@ -81,6 +85,7 @@ class AppActivity : ComponentActivity() {
             sessionPreferences = sessionPreferences,
             imageLoader = imageLoader,
             networkService = networkService,
+            announcementBus = announcementBus,
             appLaunchAction = getLaunchAction(intent),
           )
         }
@@ -111,7 +116,7 @@ class AppActivity : ComponentActivity() {
       }
 
       AppLaunchAction.MANAGE_DOWNLOADS -> {
-        appNavigationService.showCachedItemsSettings()
+        appNavigationService.showDownloads()
       }
 
       AppLaunchAction.DEFAULT -> {}

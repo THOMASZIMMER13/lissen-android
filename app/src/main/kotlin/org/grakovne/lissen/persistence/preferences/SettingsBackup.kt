@@ -32,7 +32,6 @@ data class SettingsBackup(
   val defaultSleepTimerType: String? = null,
   val defaultSleepTimerMinutes: Int? = null,
   val sleepTimerSettings: SleepTimerSettings? = null,
-  val crashReportingEnabled: Boolean? = null,
   val activityLoggingEnabled: Boolean? = null,
   val forceCacheEnabled: Boolean? = null,
   val bypassSsl: Boolean? = null,

@@ -6,6 +6,7 @@ import org.grakovne.lissen.channel.common.DEFAULT_USER_AGENT
 import org.grakovne.lissen.common.moshi
 import org.grakovne.lissen.domain.connection.LocalUrl
 import org.grakovne.lissen.domain.connection.ServerRequestHeader
+import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -32,16 +33,42 @@ class ConnectionPreferences
 
     fun clearClientCertAlias() = store.remove(KEY_CLIENT_CERT_ALIAS)
 
+    // Custom headers often carry credentials (a proxy token, a basic-auth secret): they are
+    // stored encrypted, like the session tokens, and kept in memory once read since every
+    // request needs them.
+    private val customHeadersCache = CachedValue { loadCustomHeaders() }
+
     fun saveCustomHeaders(headers: List<ServerRequestHeader>) {
-      val adapter = moshi.adapter<List<ServerRequestHeader>>(customHeadersType)
-      store.putString(KEY_CUSTOM_HEADERS, adapter.toJson(headers))
+      store.writeSecret(KEY_CUSTOM_HEADERS_SECRET, customHeadersAdapter.toJson(headers))
+      store.remove(KEY_CUSTOM_HEADERS)
+      customHeadersCache.set(headers)
     }
 
-    fun getCustomHeaders(): List<ServerRequestHeader> {
-      val json = store.getString(KEY_CUSTOM_HEADERS) ?: return emptyList()
-      val adapter = moshi.adapter<List<ServerRequestHeader>>(customHeadersType)
-      return adapter.fromJson(json) ?: emptyList()
+    fun getCustomHeaders(): List<ServerRequestHeader> = customHeadersCache.get()
+
+    /**
+     * Reads the encrypted headers. Headers saved by an earlier version are in plain text: they
+     * are encrypted on this first read, the encrypted copy written before the plain one is
+     * removed, so an interruption at any point leaves one readable copy. If encryption fails,
+     * the plain copy is kept and used as before.
+     */
+    private fun loadCustomHeaders(): List<ServerRequestHeader> {
+      runCatching { store.readSecret(KEY_CUSTOM_HEADERS_SECRET) }
+        .getOrNull()
+        ?.let { return parseCustomHeaders(it) }
+
+      val legacy = store.getString(KEY_CUSTOM_HEADERS) ?: return emptyList()
+
+      runCatching {
+        store.writeSecret(KEY_CUSTOM_HEADERS_SECRET, legacy)
+        store.remove(KEY_CUSTOM_HEADERS)
+      }.onFailure { Timber.w(it, "Custom headers left unencrypted: encryption failed") }
+
+      return parseCustomHeaders(legacy)
     }
+
+    private fun parseCustomHeaders(json: String): List<ServerRequestHeader> =
+      runCatching { customHeadersAdapter.fromJson(json) }.getOrNull() ?: emptyList()
 
     fun saveLocalUrls(urls: List<LocalUrl>) {
       val type = Types.newParameterizedType(List::class.java, LocalUrl::class.java)
@@ -66,19 +93,25 @@ class ConnectionPreferences
       store.remove(
         listOf(
           KEY_CUSTOM_HEADERS,
+          KEY_CUSTOM_HEADERS_SECRET,
           KEY_BYPASS_SSL,
           KEY_LOCAL_URLS,
           KEY_CLIENT_CERT_ALIAS,
           KEY_USER_AGENT,
         ),
       )
+      customHeadersCache.invalidate()
     }
 
     companion object {
       private val customHeadersType =
         Types.newParameterizedType(List::class.java, ServerRequestHeader::class.java)
 
+      private val customHeadersAdapter = moshi.adapter<List<ServerRequestHeader>>(customHeadersType)
+
+      // plain-text key of earlier versions, only read to migrate it
       private const val KEY_CUSTOM_HEADERS = "custom_headers"
+      private const val KEY_CUSTOM_HEADERS_SECRET = "custom_headers_secret"
       private const val KEY_BYPASS_SSL = "bypass_ssl"
       private const val KEY_LOCAL_URLS = "local_urls"
       private const val KEY_CLIENT_CERT_ALIAS = "client_cert_alias"

@@ -17,19 +17,26 @@ import com.google.common.util.concurrent.MoreExecutors
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.grakovne.lissen.R
 import org.grakovne.lissen.common.EpisodeOrderingConfiguration
+import org.grakovne.lissen.common.announcement.AnnouncementBus
 import org.grakovne.lissen.common.buildBookmarkTitle
 import org.grakovne.lissen.content.LissenMediaProvider
+import org.grakovne.lissen.content.cache.persistent.FinishedDownloadsCleaner
 import org.grakovne.lissen.content.ordering.ChapterOrdering
 import org.grakovne.lissen.content.ordering.ChapterOrdering.end
 import org.grakovne.lissen.content.ordering.ReorderPlanner
+import org.grakovne.lissen.content.series.NextInSeriesFinder
+import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.Bookmark
 import org.grakovne.lissen.domain.CurrentEpisodeTimerOption
 import org.grakovne.lissen.domain.DetailedItem
@@ -58,6 +65,9 @@ class MediaRepository
     private val mediaChannel: LissenMediaProvider,
     private val eventBus: PlaybackEventBus,
     private val defaultTimerActivator: DefaultTimerActivator,
+    private val announcements: AnnouncementBus,
+    private val nextInSeriesFinder: NextInSeriesFinder,
+    private val finishedDownloads: FinishedDownloadsCleaner,
   ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private lateinit var mediaController: MediaController
@@ -86,10 +96,20 @@ class MediaRepository
     val totalPosition: StateFlow<Double> = _totalPosition.asStateFlow()
 
     private val _playingBook = MutableStateFlow<DetailedItem?>(null)
+
+    // the next book of the series once the playing one has ended; cleared when a book is loaded
+    private val _nextInSeries = MutableStateFlow<Book?>(null)
+    val nextInSeries: StateFlow<Book?> = _nextInSeries.asStateFlow()
     val playingBook: StateFlow<DetailedItem?> = _playingBook.asStateFlow()
 
     private val _mediaPreparingError = MutableStateFlow(false)
     val mediaPreparingError: StateFlow<Boolean> = _mediaPreparingError.asStateFlow()
+
+    // errors on an already loaded book: retried in place, never dropping the book or its position
+    private val _playbackInterruption = MutableStateFlow(PlaybackInterruption.NONE)
+    val playbackInterruption: StateFlow<PlaybackInterruption> = _playbackInterruption.asStateFlow()
+    private var playbackRetryAttempt = 0
+    private var playbackRetryJob: Job? = null
 
     private val _playbackSpeed = MutableStateFlow(preferences.getPlaybackSpeed())
     val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
@@ -170,6 +190,9 @@ class MediaRepository
                   // re-sets it right after, so there is nothing to reconcile here.
                   is PlaybackEvent.TimerCancelled -> {}
 
+                  // only the fade cares: the remaining time shown stays the paused countdown's
+                  is PlaybackEvent.TimerPaused -> {}
+
                   is PlaybackEvent.TimerTick -> {
                     _timerRemaining.value = event.remainingSeconds
                   }
@@ -186,6 +209,8 @@ class MediaRepository
                     isPlaying -> {
                       progressPoller.start()
                       defaultTimerActivator.onPlaybackStarted { updateTimer(it) }
+                      // listened to again: a finished book waiting to be removed stays
+                      _playingBook.value?.let { finishedDownloads.keep(it.id) }
                     }
 
                     else -> {
@@ -204,9 +229,21 @@ class MediaRepository
                 }
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
+                  if (playbackState == Player.STATE_READY) {
+                    val interrupted = _playbackInterruption.value in INTERRUPTED_STATES
+                    resetPlaybackRecovery()
+
+                    if (interrupted) {
+                      _playbackInterruption.value = PlaybackInterruption.RECOVERED
+                    }
+                  }
+
                   if (playbackState == Player.STATE_ENDED) {
-                    mediaController.seekTo(0, 0)
+                    // The position stays at the end (synced as such: the book is finished) and
+                    // the listener is told, instead of a silent jump back to the first chapter.
+                    // Pressing play again restarts from the beginning (see play()).
                     mediaController.pause()
+                    announceItemFinished(_playingBook.value)
                   }
                 }
 
@@ -216,7 +253,14 @@ class MediaRepository
                   progressPoller.stop()
                   _isPlaying.value = false
                   _playAfterPrepare.value = false
-                  _mediaPreparingError.value = true
+
+                  when (_isPlaybackReady.value && _playingBook.value != null) {
+                    // a loaded book keeps its queue and position; transient failures are retried
+                    true -> handleInterruptedPlayback(error)
+
+                    // the item never got ready: a genuine failure to open it
+                    false -> _mediaPreparingError.value = true
+                  }
                 }
               },
             )
@@ -295,6 +339,7 @@ class MediaRepository
       Timber.d("Clearing playing book: $bookId")
 
       progressPoller.stop()
+      resetPlaybackRecovery()
 
       if (::mediaController.isInitialized) {
         mediaController.stop()
@@ -304,6 +349,7 @@ class MediaRepository
       _isPlaying.value = false
       _isPlaybackReady.value = false
       _playingBook.value = null
+      _nextInSeries.value = null
       preferences.clearPlayingItem(bookId)
     }
 
@@ -346,6 +392,22 @@ class MediaRepository
           startPreparingPlayback(book)
         }
       }
+    }
+
+    /**
+     * Plays [book] from a list ("Play" in TalkBack's actions): resumes it when it is the book
+     * already prepared, otherwise prepares it at its position and plays it. Unlike
+     * prepareAndPlay, never plays the previously prepared book instead.
+     */
+    fun playBook(book: DetailedItem) {
+      Timber.d("playBook: bookId=${book.id}")
+      if (_playingBook.value?.id == book.id && isPlaybackReady.value) {
+        play()
+        return
+      }
+
+      _playAfterPrepare.value = true
+      startPreparingPlayback(book)
     }
 
     fun togglePlayPause() {
@@ -512,6 +574,47 @@ class MediaRepository
       _playAfterPrepare.value = false
       _isPlaybackReady.value = false
       queueRebuildInFlight = false
+      resetPlaybackRecovery()
+    }
+
+    /**
+     * A loaded book hit a playback error (typically the network dropping while streaming): the
+     * queue and the position are kept, and a transient failure is retried a few times with a
+     * growing delay. Anything else, or exhausted retries, leaves the book loaded so the
+     * listener can resume with play.
+     */
+    private fun handleInterruptedPlayback(error: PlaybackException) {
+      val delayMs =
+        playbackRetryDelayMs(playbackRetryAttempt)
+          ?.takeIf { isRetryablePlaybackError(error.errorCode) }
+
+      if (delayMs == null) {
+        Timber.w("Playback interrupted, not retrying: attempt=$playbackRetryAttempt, code=${error.errorCodeName}")
+        _playbackInterruption.value = PlaybackInterruption.FAILED
+        return
+      }
+
+      playbackRetryAttempt++
+      Timber.d("Playback interrupted, retry $playbackRetryAttempt in ${delayMs}ms")
+      _playbackInterruption.value = PlaybackInterruption.RETRYING
+
+      playbackRetryJob?.cancel()
+      playbackRetryJob =
+        scope.launch {
+          delay(delayMs)
+          // playWhenReady survives the error: preparing again resumes at the same position,
+          // and only plays if the listener has not paused in the meantime
+          if (::mediaController.isInitialized && _playingBook.value != null) {
+            mediaController.prepare()
+          }
+        }
+    }
+
+    private fun resetPlaybackRecovery() {
+      playbackRetryJob?.cancel()
+      playbackRetryJob = null
+      playbackRetryAttempt = 0
+      _playbackInterruption.value = PlaybackInterruption.NONE
     }
 
     fun registerPlayingBook(book: DetailedItem) {
@@ -530,6 +633,7 @@ class MediaRepository
 
         _totalPosition.value = book.progress?.currentTime ?: 0.0
         _playingBook.value = book
+        _nextInSeries.value = null
         // readiness arrived outside the service: whatever rebuild was in flight is over
         queueRebuildInFlight = false
         _isPlaybackReady.value = true
@@ -556,6 +660,8 @@ class MediaRepository
         _isPlaying.value = false
 
         _playingBook.value = book
+
+        _nextInSeries.value = null
         preferences.savePlayingItem(book)
 
         eventBus.send(PlaybackCommand.PreparePlayback)
@@ -592,6 +698,11 @@ class MediaRepository
           Timber.w("play() requested before media controller connected; deferring until connected")
           deferredControllerActions.defer { play() }
           return@withMain
+        }
+
+        // a finished item stays at its end: playing it again starts over
+        if (mediaController.playbackState == Player.STATE_ENDED) {
+          mediaController.seekTo(0, 0)
         }
 
         mediaController.prepare()
@@ -829,6 +940,25 @@ class MediaRepository
       MediaController.releaseFuture(futureController)
     }
 
+    /**
+     * A book of a series that ends offers the next one: it is said ("Book finished. Next in the
+     * series: <title>") and kept for the player's "Play the next book". Nothing starts by itself.
+     */
+    private fun announceItemFinished(finished: DetailedItem?) {
+      // a downloaded book played to its end may be removed later ("Remove finished books")
+      finished?.takeIf { it.libraryType != LibraryType.PODCAST }?.let { finishedDownloads.onBookFinished(it.id) }
+
+      scope.launch {
+        val next = finished?.let { nextInSeriesFinder.find(it) }
+        _nextInSeries.value = next
+
+        when (next) {
+          null -> announcements.announce(itemFinishedAnnouncement(finished?.libraryType))
+          else -> announcements.announce(R.string.announcement_book_finished_next, next.title)
+        }
+      }
+    }
+
     private fun withMain(action: () -> Unit) {
       when (Looper.myLooper() == Looper.getMainLooper()) {
         true -> action()
@@ -843,8 +973,17 @@ class MediaRepository
       private const val BOOKMARK_MATCH_EPSILON = 1e-3
       private const val PROGRESS_UPDATE_INTERVAL_MS = 500L
 
+      private val INTERRUPTED_STATES = setOf(PlaybackInterruption.RETRYING, PlaybackInterruption.FAILED)
+
       private fun getSeekTime(seconds: Int?): Long = seconds?.toLong() ?: 30L
     }
+  }
+
+/** What to say when the last item of the queue has played to its end. */
+internal fun itemFinishedAnnouncement(libraryType: LibraryType?): Int =
+  when (libraryType) {
+    LibraryType.PODCAST -> R.string.announcement_episode_finished
+    else -> R.string.announcement_book_finished
   }
 
 enum class ScrollingDirection {

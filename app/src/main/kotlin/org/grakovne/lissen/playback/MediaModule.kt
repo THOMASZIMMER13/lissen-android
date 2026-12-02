@@ -29,6 +29,7 @@ import org.grakovne.lissen.persistence.preferences.PlaybackPreferences
 import org.grakovne.lissen.persistence.preferences.SessionPreferences
 import org.grakovne.lissen.playback.service.LissenDataSourceFactory
 import org.grakovne.lissen.playback.service.LissenMediaSourceFactory
+import org.grakovne.lissen.playback.service.playbackExtractorsFactory
 import timber.log.Timber
 import java.io.File
 import javax.inject.Singleton
@@ -78,6 +79,9 @@ object MediaModule {
       ExoPlayer
         .Builder(context)
         .setHandleAudioBecomingNoisy(true)
+        // Keeps the CPU and Wi-Fi awake only while playing, so streaming does not stall on a
+        // locked screen (typically at a chapter boundary). WAKE_LOCK is already declared.
+        .setWakeMode(C.WAKE_MODE_NETWORK)
         .setAudioAttributes(
           AudioAttributes
             .Builder()
@@ -102,6 +106,7 @@ object MediaModule {
                   connection = connectionPreferences,
                   mediaProvider = mediaProvider,
                 ),
+                playbackExtractorsFactory(),
               ),
           ),
         ).build()

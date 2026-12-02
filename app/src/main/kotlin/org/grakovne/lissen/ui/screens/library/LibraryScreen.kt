@@ -35,16 +35,16 @@ import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.pullrefresh.PullRefreshIndicator
 import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,11 +58,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import coil3.ImageLoader
@@ -74,9 +79,11 @@ import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.common.LibraryOrderingConfiguration
 import org.grakovne.lissen.common.NetworkService
 import org.grakovne.lissen.common.withHaptic
+import org.grakovne.lissen.content.progress.FinishedActionsViewModel
 import org.grakovne.lissen.domain.LibraryEntry
 import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.domain.RecentBook
+import org.grakovne.lissen.playback.QuickPlayViewModel
 import org.grakovne.lissen.ui.components.withScrollbar
 import org.grakovne.lissen.ui.extensions.withMinimumTime
 import org.grakovne.lissen.ui.navigation.AppNavigationService
@@ -87,7 +94,6 @@ import org.grakovne.lissen.ui.screens.library.composables.BookComposable
 import org.grakovne.lissen.ui.screens.library.composables.DefaultActionComposable
 import org.grakovne.lissen.ui.screens.library.composables.LibrarySearchActionComposable
 import org.grakovne.lissen.ui.screens.library.composables.LibrarySwitchComposable
-import org.grakovne.lissen.ui.screens.library.composables.MiniPlayerComposable
 import org.grakovne.lissen.ui.screens.library.composables.QuickSettingsComposable
 import org.grakovne.lissen.ui.screens.library.composables.RecentBooksComposable
 import org.grakovne.lissen.ui.screens.library.composables.SeriesComposable
@@ -107,6 +113,8 @@ fun LibraryScreen(
   playerViewModel: PlayerViewModel = hiltViewModel(),
   settingsViewModel: SettingsViewModel = hiltViewModel(),
   cachingModelView: CachingModelView = hiltViewModel(),
+  finishedActions: FinishedActionsViewModel = hiltViewModel(),
+  quickPlay: QuickPlayViewModel = hiltViewModel(),
   imageLoader: ImageLoader,
   networkService: NetworkService,
   linkedSearchToken: String? = null,
@@ -115,7 +123,8 @@ fun LibraryScreen(
   val coroutineScope = rememberCoroutineScope()
 
   val activity = LocalActivity.current
-  val recentBooks: List<RecentBook> by libraryViewModel.recentBooks.collectAsState()
+  val recentBooks: List<RecentBook> by libraryViewModel.recentBooks.collectAsStateWithLifecycle()
+  val favorites by libraryViewModel.favorites.collectAsStateWithLifecycle(initialValue = emptySet())
 
   var currentLibraryId by rememberSaveable { mutableStateOf("") }
   var localCacheUpdatedAt by rememberSaveable { mutableStateOf(0L) }
@@ -123,23 +132,75 @@ fun LibraryScreen(
     mutableStateOf(LibraryOrderingConfiguration.default)
   }
   var pullRefreshing by remember { mutableStateOf(false) }
-  val recentBookRefreshing by libraryViewModel.recentBookUpdating.collectAsState()
-  val searchRequested by libraryViewModel.searchRequested.collectAsState()
-  val searchToken by libraryViewModel.searchToken.collectAsState()
-  val preparingError by playerViewModel.preparingError.collectAsState()
+  val recentBookRefreshing by libraryViewModel.recentBookUpdating.collectAsStateWithLifecycle()
+  val searchRequested by libraryViewModel.searchRequested.collectAsStateWithLifecycle()
+  val searchToken by libraryViewModel.searchToken.collectAsStateWithLifecycle()
+  val libraryOffline by libraryViewModel.offline.collectAsStateWithLifecycle()
+  val preparingError by playerViewModel.preparingError.collectAsStateWithLifecycle()
 
-  val preferredLibrary by settingsViewModel.preferredLibrary.collectAsState()
-  val libraries by settingsViewModel.libraries.collectAsState()
+  val preferredLibrary by settingsViewModel.preferredLibrary.collectAsStateWithLifecycle()
+  val libraries by settingsViewModel.libraries.collectAsStateWithLifecycle()
+
+  // Whole series / author downloads: the downloaded books (to skip or remove them) and a group
+  // waiting for confirmation (more than GROUP_DOWNLOAD_CONFIRM_ABOVE books).
+  val cachedBookIds by cachingModelView.cachedBookIds.collectAsStateWithLifecycle()
+  var pendingGroupDownload by remember { mutableStateOf<Pair<LibraryEntry, Int>?>(null) }
+  val removeGroupDownloadsLabel = stringResource(R.string.library_action_remove_group_downloads)
+
+  // "Download the 12 books" / "Remove downloads", in the group row's TalkBack actions menu
+  @Composable
+  fun groupActions(
+    entry: LibraryEntry,
+    bookCount: Int,
+  ): List<CustomAccessibilityAction> {
+    val downloadLabel = pluralStringResource(R.plurals.library_action_download_group, bookCount, bookCount)
+    return listOf(
+      CustomAccessibilityAction(downloadLabel) {
+        when (bookCount > GROUP_DOWNLOAD_CONFIRM_ABOVE) {
+          true -> pendingGroupDownload = entry to bookCount
+          false -> libraryViewModel.downloadGroup(entry, cachedBookIds)
+        }
+        true
+      },
+      CustomAccessibilityAction(removeGroupDownloadsLabel) {
+        libraryViewModel.removeGroupDownloads(entry, cachedBookIds) { ids -> cachingModelView.dropCache(ids) }
+        true
+      },
+    )
+  }
+
+  pendingGroupDownload?.let { (entry, bookCount) ->
+    val groupName =
+      when (entry) {
+        is LibraryEntry.SeriesEntry -> entry.title
+        is LibraryEntry.AuthorEntry -> entry.name
+        is LibraryEntry.BookEntry -> entry.book.title
+      }
+    AlertDialog(
+      onDismissRequest = { pendingGroupDownload = null },
+      title = { Text(stringResource(R.string.group_download_confirm_title, bookCount)) },
+      text = { Text(stringResource(R.string.group_download_confirm_text, groupName, bookCount)) },
+      confirmButton = {
+        TextButton(onClick = {
+          pendingGroupDownload = null
+          libraryViewModel.downloadGroup(entry, cachedBookIds)
+        }) { Text(stringResource(R.string.group_download_confirm)) }
+      },
+      dismissButton = {
+        TextButton(onClick = { pendingGroupDownload = null }) { Text(stringResource(android.R.string.cancel)) }
+      },
+    )
+  }
 
   var preferredLibraryExpanded by remember { mutableStateOf(false) }
   var preferencesExpanded by remember { mutableStateOf(false) }
 
   val library = libraryViewModel.getPager(searchRequested).collectAsLazyPagingItems()
-  val libraryCount by libraryViewModel.totalCount.collectAsState()
-  val expandedGroups by libraryViewModel.expandedGroups.collectAsState()
+  val libraryCount by libraryViewModel.totalCount.collectAsStateWithLifecycle()
+  val expandedGroups by libraryViewModel.expandedGroups.collectAsStateWithLifecycle()
   val groupBooks = libraryViewModel.groupBooks
   val groupLoading = libraryViewModel.groupLoading
-  val libraryGrouping by settingsViewModel.libraryGrouping.collectAsState(LibraryGrouping.NONE)
+  val libraryGrouping by settingsViewModel.libraryGrouping.collectAsStateWithLifecycle(LibraryGrouping.NONE)
 
   val libraryListState = rememberLazyGridState()
 
@@ -197,9 +258,11 @@ fun LibraryScreen(
   }
 
   LaunchedEffect(preparingError) {
-    // in force-cache mode a preparation failure just means the book is not downloaded yet;
-    // keeping it selected allows playback to recover when the policy is toggled back
-    if (preparingError && cachingModelView.localCacheUsing().not()) {
+    // Only an item that never got ready is dropped: a loaded book keeps its queue and position
+    // after an error (MediaRepository retries it and the interruption is announced).
+    // In force-cache mode a preparation failure just means the book is not downloaded yet;
+    // keeping it selected allows playback to recover when the policy is toggled back.
+    if (preparingError && playerViewModel.isPlaybackReady.value.not() && cachingModelView.localCacheUsing().not()) {
       playerViewModel.clearPlayingBook()
     }
   }
@@ -221,7 +284,6 @@ fun LibraryScreen(
   val titleTextStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold)
   val titleHeightDp = with(LocalDensity.current) { titleTextStyle.lineHeight.toPx().toDp() }
 
-  val playingBook by playerViewModel.book.collectAsState()
   val context = LocalContext.current
 
   fun isRecentVisible(): Boolean {
@@ -279,6 +341,7 @@ fun LibraryScreen(
   }
 
   val libraryTitle = remember(preferredLibrary) { provideLibraryTitle() }
+  val switchLibraryLabel = stringResource(R.string.a11y_switch_library)
   val recentVisible by remember { derivedStateOf { isRecentVisible() } }
 
   val navBarTitle by remember(libraryTitle) {
@@ -337,11 +400,15 @@ fun LibraryScreen(
             Row(
               modifier =
                 when (navBarTitle) {
+                  // The whole title row is the "switch library" button (the arrow inside is
+                  // decorative): one TalkBack stop instead of the title plus a second button.
                   libraryTitle -> {
                     Modifier
                       .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
+                        role = Role.Button,
+                        onClickLabel = switchLibraryLabel,
                       ) { preferredLibraryExpanded = true }
                       .fillMaxWidth()
                   }
@@ -362,7 +429,7 @@ fun LibraryScreen(
               )
 
               if (navBarTitle == libraryTitle) {
-                LibrarySwitchComposable { preferredLibraryExpanded = true }
+                LibrarySwitchComposable()
               }
             }
           }
@@ -370,19 +437,7 @@ fun LibraryScreen(
         modifier = Modifier.systemBarsPadding(),
       )
     },
-    bottomBar = {
-      playingBook?.let {
-        Surface(shadowElevation = 4.dp) {
-          MiniPlayerComposable(
-            navController = navController,
-            book = it,
-            imageLoader = imageLoader,
-            playerViewModel = playerViewModel,
-            libraryType = it.libraryType ?: preferredLibrary?.type,
-          )
-        }
-      }
-    },
+    // The mini player lives in AppNavHost's Scaffold, above the tabs, so it shows on every tab.
     modifier =
       Modifier
         .testTag("libraryScreen")
@@ -420,11 +475,28 @@ fun LibraryScreen(
                 state = libraryListState,
                 color = colorScheme.onBackground.copy(alpha = scrollbarAlpha),
                 totalItems = libraryCount,
-                ignoreItems = listOf("recent_books", "library_title"),
+                ignoreItems = listOf("library_offline", "recent_books", "library_title"),
               ),
           contentPadding = PaddingValues(horizontal = 16.dp),
           horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+          // Without the server the list holds the downloaded books: said here, with Retry.
+          // Not a live region: the switch is announced once by the view model.
+          if (libraryOffline && searchRequested.not()) {
+            item(key = "library_offline", span = { GridItemSpan(maxLineSpan) }) {
+              Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                Text(
+                  text = stringResource(R.string.home_offline_banner),
+                  style = MaterialTheme.typography.bodyLarge,
+                  color = colorScheme.onSurfaceVariant,
+                )
+                TextButton(onClick = { libraryViewModel.refreshLibrary() }) {
+                  Text(stringResource(R.string.home_retry))
+                }
+              }
+            }
+          }
+
           item(key = "recent_books", span = { GridItemSpan(maxLineSpan) }) {
             val showRecent = recentVisible
 
@@ -489,6 +561,8 @@ fun LibraryScreen(
                             .clickable(
                               interactionSource = remember { MutableInteractionSource() },
                               indication = null,
+                              role = Role.Button,
+                              onClickLabel = switchLibraryLabel,
                             ) { preferredLibraryExpanded = true }
                             .fillMaxWidth(),
                       ) {
@@ -497,7 +571,7 @@ fun LibraryScreen(
                           text = libraryTitle,
                         )
 
-                        LibrarySwitchComposable { preferredLibraryExpanded = true }
+                        LibrarySwitchComposable()
                       }
                     }
                   }
@@ -533,6 +607,12 @@ fun LibraryScreen(
                       imageLoader = imageLoader,
                       navController = navController,
                       grouping = libraryGrouping,
+                      isFavorite = favorites.contains(entry.book.id),
+                      onToggleFavorite = { libraryViewModel.toggleFavorite(entry.book.id) },
+                      onDownload = { libraryViewModel.download(entry.book.id) },
+                      cachingModelView = cachingModelView,
+                      finishedActions = finishedActions,
+                      quickPlay = quickPlay,
                     )
                   }
 
@@ -546,6 +626,7 @@ fun LibraryScreen(
                       navController = navController,
                       onToggle = { libraryViewModel.toggleGroup(entry) },
                       onPrefetch = { libraryViewModel.prefetchGroup(entry) },
+                      groupActions = groupActions(entry, entry.bookCount),
                     )
                   }
 
@@ -559,6 +640,7 @@ fun LibraryScreen(
                       navController = navController,
                       onToggle = { libraryViewModel.toggleGroup(entry) },
                       onPrefetch = { libraryViewModel.prefetchGroup(entry) },
+                      groupActions = groupActions(entry, entry.bookCount),
                     )
                   }
                 }
@@ -633,3 +715,6 @@ fun LibraryScreen(
 }
 
 private val RECENT_SECTION_SPACING = 14.dp
+
+// Above this many books, downloading a whole series or author asks first (some authors have dozens).
+private const val GROUP_DOWNLOAD_CONFIRM_ABOVE = 10

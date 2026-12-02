@@ -37,7 +37,6 @@
     <string name="the_offline_library_is_empty">Hələ ki, yadda saxlanılmış kitab yoxdur</string>
     <string name="audiobookshelf_server_is_required">Audiokitab rəfi serveri tələb olunur</string>
     <string name="no_internet_connection">İnternet bağlantısı yoxdur</string>
-    <string name="app_crach_toast">Tətbiqin sıradan çıxması üçün üzr istəyirik.\nLoglar təhlil üçün göndərilib</string>
     <string name="playback_speed_title">Dinləmə sürəti</string>
     <string name="color_scheme_follow_system">Sistem</string>
     <string name="color_scheme_light">Gündüz</string>
@@ -133,8 +132,6 @@
     <string name="playing_item_details_time_remaining">Qalan vaxt</string>
     <string name="settings_screen_advanced_preferences_title">Ətraflı</string>
     <string name="settings_screen_advanced_preferences_description">Diaqnostika, jurnallar və digər seçimlər</string>
-    <string name="settings_screen_crash_report_title">Qəza hesabatı</string>
-    <string name="settings_screen_crash_report_description">Tətbiq sıradan çıxarsa, hesabat göndərin</string>
     <string name="settings_screen_software_codecs_enabled_title">Proqram təminatının dekodlaşdırılmasını məcburi edin</string>
     <string name="settings_screen_software_codecs_enabled_description">Səs oxutma üçün proqram kodeklərindən istifadə edin</string>
     <string name="settings_download_automatically_title">Avtomatik yükləyin</string>

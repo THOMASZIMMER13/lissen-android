@@ -1,6 +1,7 @@
 package org.grakovne.lissen.content
 
 import android.net.Uri
+import kotlinx.coroutines.withTimeoutOrNull
 import org.grakovne.lissen.channel.audiobookshelf.AudiobookshelfChannelProvider
 import org.grakovne.lissen.channel.audiobookshelf.common.api.ConditionalCache
 import org.grakovne.lissen.channel.common.ChannelAuthService
@@ -8,24 +9,30 @@ import org.grakovne.lissen.channel.common.MediaChannel
 import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.common.LibraryGrouping
+import org.grakovne.lissen.common.NetworkService
+import org.grakovne.lissen.content.cache.persistent.FinishedDownloadsCleaner
 import org.grakovne.lissen.content.cache.persistent.LocalCacheRepository
 import org.grakovne.lissen.content.cache.temporary.CachedBookmarkProvider
 import org.grakovne.lissen.content.cache.temporary.CachedCoverProvider
 import org.grakovne.lissen.content.ordering.ChapterOrdering
 import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.Bookmark
+import org.grakovne.lissen.domain.CoverSize
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.Library
 import org.grakovne.lissen.domain.LibraryEntry
 import org.grakovne.lissen.domain.LibraryType
+import org.grakovne.lissen.domain.ListeningState
 import org.grakovne.lissen.domain.MediaProgress
 import org.grakovne.lissen.domain.PagedItems
 import org.grakovne.lissen.domain.PlaybackProgress
 import org.grakovne.lissen.domain.PlaybackSession
 import org.grakovne.lissen.domain.RecentBook
+import org.grakovne.lissen.domain.SearchIndexPage
 import org.grakovne.lissen.domain.UserAccount
 import org.grakovne.lissen.persistence.preferences.LibraryPreferences
 import org.grakovne.lissen.playback.service.calculateChapterIndex
+import org.grakovne.lissen.playback.service.calculateChapterIndexAndPosition
 import timber.log.Timber
 import java.io.File
 import javax.inject.Inject
@@ -41,6 +48,8 @@ class LissenMediaProvider
     private val cachedCoverProvider: CachedCoverProvider,
     private val cachedBookmarkProvider: CachedBookmarkProvider,
     private val conditionalCache: ConditionalCache,
+    private val networkService: NetworkService,
+    private val finishedDownloads: FinishedDownloadsCleaner,
   ) {
     suspend fun dropBookmark(bookmark: Bookmark) {
       Timber.d("Dropping bookmark for ${bookmark.libraryItemId} at position=${bookmark.totalPosition.toInt()}s")
@@ -109,13 +118,33 @@ class LissenMediaProvider
         "Syncing progress: bookId=${detailedItem.id}, totalTime=${progress.currentTotalTime.toInt()}s, listened=${timeListened.toInt()}s",
       )
 
-      localCacheRepository.syncProgress(detailedItem, progress)
+      // written as pending first: if the server never gets it, the queue sends it later
+      val written = saveLocalProgress(detailedItem, progress)
 
       return provideChannelFor(detailedItem.libraryType)
         .syncProgress(sessionId, progress, timeListened)
+        .also { result ->
+          if (result is OperationResult.Success) {
+            localCacheRepository.markProgressSynced(detailedItem.id, written)
+          }
+        }
     }
 
-    suspend fun fetchBookCover(bookId: String): OperationResult<File> {
+    /**
+     * Stores the position locally only, as pending: used while no server session could be
+     * opened (expired session, server error), so that listening is still kept and the queue
+     * sends it once the server accepts it again. Returns the write's timestamp.
+     */
+    suspend fun saveLocalProgress(
+      detailedItem: DetailedItem,
+      progress: PlaybackProgress,
+    ): Long = localCacheRepository.syncProgress(detailedItem, progress)
+
+    /** A book's cover at [size]: the player, Android Auto and widgets use the default large one. */
+    suspend fun fetchBookCover(
+      bookId: String,
+      size: CoverSize = CoverSize.LARGE,
+    ): OperationResult<File> {
       Timber.d("Fetching book cover: bookId=$bookId")
       return when (preferences.isForceCache()) {
         true -> {
@@ -126,6 +155,7 @@ class LissenMediaProvider
           cachedCoverProvider.provideCover(
             channel = providePreferredChannel(),
             itemId = bookId,
+            size = size,
           )
         }
       }
@@ -146,6 +176,95 @@ class LissenMediaProvider
         }
       }
     }
+
+    suspend fun fetchRecentlyAddedBooks(libraryId: String): OperationResult<List<Book>> =
+      providePreferredChannel().fetchRecentlyAddedBooks(libraryId)
+
+    /** Marks a book finished on the server; it leaves "Continue listening". */
+    suspend fun markAsFinished(itemId: String): OperationResult<Unit> =
+      providePreferredChannel()
+        .markAsFinished(itemId)
+        .also { if (it is OperationResult.Success) finishedDownloads.onBookFinished(itemId) }
+
+    /** Marks a book not finished again on the server, keeping its position (and its download). */
+    suspend fun markAsUnfinished(itemId: String): OperationResult<Unit> =
+      providePreferredChannel()
+        .markAsUnfinished(itemId)
+        .also { if (it is OperationResult.Success) finishedDownloads.keep(itemId) }
+
+    /** Takes a book off "Continue listening" on the server, keeping its position. */
+    suspend fun removeFromContinueListening(itemId: String): OperationResult<Unit> =
+      providePreferredChannel().removeFromContinueListening(itemId)
+
+    /**
+     * The listening state of the started and finished books, for the search filter: from the
+     * server (at most 5 s), otherwise from the progress kept on the phone (downloaded books).
+     */
+    suspend fun fetchListeningStates(libraryId: String): Map<String, ListeningState> {
+      val fromServer =
+        if (preferences.isForceCache()) {
+          null
+        } else {
+          withTimeoutOrNull(LISTENING_STATES_TIMEOUT_MS) {
+            providePreferredChannel().fetchListeningStates().fold({ it }, { null })
+          }
+        }
+
+      return fromServer
+        ?: localCacheRepository
+          .fetchRecentListenedBooks(libraryId)
+          .fold(
+            onSuccess = { books ->
+              books.associate { book ->
+                val percentage = book.listenedPercentage ?: 0
+                book.id to
+                  when {
+                    percentage >= 100 -> ListeningState.FINISHED
+                    percentage > 0 -> ListeningState.IN_PROGRESS
+                    else -> ListeningState.NOT_STARTED
+                  }
+              }
+            },
+            onFailure = { emptyMap() },
+          )
+    }
+
+    /** The downloaded books of a series: the next book is still found offline. */
+    suspend fun fetchDownloadedSeriesItems(
+      libraryId: String,
+      seriesId: String,
+    ): OperationResult<List<Book>> = localCacheRepository.fetchSeriesItems(libraryId = libraryId, seriesId = seriesId)
+
+    /** The library's downloaded books, with the user's grouping: the Library tab offline. */
+    suspend fun fetchDownloadedLibrary(
+      libraryId: String,
+      pageSize: Int,
+      pageNumber: Int,
+    ): OperationResult<PagedItems<LibraryEntry>> =
+      localCacheRepository.fetchLibrary(
+        libraryId = libraryId,
+        pageSize = pageSize,
+        pageNumber = pageNumber,
+        libraryGrouping = preferences.getLibraryGrouping(),
+      )
+
+    /** The downloaded books of the library in progress: Home's "continue listening" offline. */
+    suspend fun fetchDownloadedRecentBooks(libraryId: String): OperationResult<List<RecentBook>> =
+      localCacheRepository.fetchRecentListenedBooks(libraryId)
+
+    /** Every downloaded book of the library: what Home shows instead of the server's shelves offline. */
+    suspend fun fetchDownloadedBooks(libraryId: String): OperationResult<List<Book>> =
+      localCacheRepository
+        .fetchBooks(libraryId = libraryId, pageSize = DOWNLOADED_BOOKS_LIMIT, pageNumber = 0)
+        .map { it.items }
+
+    /** A page of the library's books for the in-app search index (always from the server). */
+    suspend fun fetchSearchIndexPage(
+      libraryId: String,
+      pageSize: Int,
+      pageNumber: Int,
+      newestFirst: Boolean = false,
+    ): OperationResult<SearchIndexPage> = providePreferredChannel().fetchSearchIndexPage(libraryId, pageSize, pageNumber, newestFirst)
 
     suspend fun searchBooks(
       libraryId: String,
@@ -258,7 +377,8 @@ class LissenMediaProvider
             .also {
               it.foldAsync(
                 onSuccess = { libraries -> localCacheRepository.updateLibraries(libraries) },
-                onFailure = {},
+                // the error itself is returned to the caller; only the cache refresh is skipped
+                onFailure = { error -> Timber.w("Libraries not cached: fetch failed with ${error.code}") },
               )
             }
         }
@@ -296,8 +416,15 @@ class LissenMediaProvider
           onSuccess = {
             OperationResult.Success(it)
           },
-          onFailure = {
-            OperationResult.Success(PlaybackSession.local(itemId))
+          // Only an unreachable server (offline, DNS, timeout) means "listen locally for now".
+          // An expired session (401/403 after the token refresh failed) or a server error is
+          // returned as such: turning it into a local session hid it, and progress then never
+          // reached the server without the listener ever knowing.
+          onFailure = { error ->
+            when (error.code) {
+              OperationError.NetworkError -> OperationResult.Success(PlaybackSession.local(itemId))
+              else -> error
+            }
           },
         )
     }
@@ -324,19 +451,24 @@ class LissenMediaProvider
     ): OperationResult<DetailedItem> {
       Timber.d("Fetching book: bookId=$bookId, libraryType=$libraryType")
 
-      val fetched: OperationResult<DetailedItem> =
-        when (preferences.isForceCache()) {
-          true -> {
-            localCacheRepository
-              .fetchBook(bookId)
-              ?.let { OperationResult.Success(it) }
-              ?: OperationResult.Error(OperationError.InternalError)
-          }
+      // The server drives the playback position: whenever the device is online and the user has
+      // not forced the local cache, we read the item from the server and keep the server
+      // position UNLESS the local copy is still pending (listened offline, not pushed back yet)
+      // and more recent (see chooseProgress). The server wins for genuine cross-device updates
+      // while offline progress is never lost. When the server is unreachable, or the force-cache
+      // preference asks for local content, we read the local copy only, so a downloaded book
+      // still resumes offline.
+      val useServer = networkService.isNetworkAvailable() && preferences.isForceCache().not()
 
-          false -> {
-            provideChannelFor(libraryType)
-              .fetchBook(bookId)
-              .map { ChapterOrdering.canonical(it) }
+      val fetched: OperationResult<DetailedItem> =
+        when (useServer) {
+          true -> {
+            // a server switched off behind a reachable address would hold the book ~20 s
+            // (the HTTP client's timeouts): past BOOK_SERVER_TIMEOUT_MS the downloaded copy opens
+            (
+              withTimeoutOrNull(BOOK_SERVER_TIMEOUT_MS) { provideChannelFor(libraryType).fetchBook(bookId) }
+                ?: OperationResult.Error(OperationError.NetworkError, "No answer within ${BOOK_SERVER_TIMEOUT_MS}ms")
+            ).map { ChapterOrdering.canonical(it) }
               .map { mergeLocalItemProgress(it) }
               .foldAsync(
                 onSuccess = { OperationResult.Success(it) },
@@ -348,12 +480,80 @@ class LissenMediaProvider
                 },
               )
           }
+
+          false -> {
+            localCacheRepository
+              .fetchBook(bookId)
+              ?.let { OperationResult.Success(it) }
+              ?: OperationResult.Error(OperationError.InternalError)
+          }
         }
 
       return fetched
         .map { applyOrdering(it) }
         .flatMap { moveToAvailableChapter(it) }
         .map { trimProgress(it) }
+    }
+
+    /**
+     * Sends one pending local position (listened while the server could not be reached) to the
+     * server, through the same endpoints as live playback: a session on the right chapter or
+     * episode, then a progress sync. If the server meanwhile got a newer position from another
+     * device, that one is kept locally instead. The local copy stays pending on any failure.
+     */
+    suspend fun pushPendingProgress(
+      itemId: String,
+      local: MediaProgress,
+      deviceId: String,
+      supportedMimeTypes: List<String>,
+    ): PendingPushOutcome {
+      val libraryType = localCacheRepository.fetchBook(itemId)?.libraryType
+      val channel = provideChannelFor(libraryType)
+
+      val serverItem =
+        when (val fetched = channel.fetchBook(itemId)) {
+          is OperationResult.Success -> ChapterOrdering.canonical(fetched.data)
+          is OperationResult.Error -> return PendingPushOutcome.FAILED
+        }
+
+      if (pendingPushAction(local, serverItem.progress) == PendingPushAction.ACCEPT_SERVER) {
+        serverItem.progress?.let { localCacheRepository.acceptServerProgress(itemId, it) }
+        return PendingPushOutcome.SERVER_KEPT
+      }
+
+      val listening = applyOrdering(serverItem)
+      if (listening.chapters.isEmpty()) return PendingPushOutcome.FAILED
+
+      val position = ChapterOrdering.fromCanonicalPosition(listening, local.currentTime)
+      val chapter = calculateChapterIndexAndPosition(listening, position)
+      val chapterId = listening.chapters.getOrNull(chapter.index)?.id ?: return PendingPushOutcome.FAILED
+
+      val session =
+        when (
+          val started =
+            channel.startPlayback(
+              bookId = itemId,
+              episodeId = chapterId,
+              supportedMimeTypes = supportedMimeTypes,
+              deviceId = deviceId,
+            )
+        ) {
+          is OperationResult.Success -> started.data
+          is OperationResult.Error -> return PendingPushOutcome.FAILED
+        }
+
+      return channel
+        .syncProgress(
+          sessionId = session.sessionId,
+          progress = PlaybackProgress(currentChapterTime = chapter.position, currentTotalTime = position),
+          timeListened = 0.0,
+        ).foldAsync(
+          onSuccess = {
+            localCacheRepository.markProgressSynced(itemId, local.lastUpdate)
+            PendingPushOutcome.PUSHED
+          },
+          onFailure = { PendingPushOutcome.FAILED },
+        )
     }
 
     /**
@@ -407,7 +607,7 @@ class LissenMediaProvider
       username: String,
       password: String,
     ): OperationResult<UserAccount> {
-      Timber.d("Authorizing for $host")
+      Timber.d("Authorizing")
       return provideAuthService().authorize(host, username, password) { onPostLogin(host, it) }
     }
 
@@ -416,7 +616,7 @@ class LissenMediaProvider
       onSuccess: () -> Unit,
       onFailure: (OperationError) -> Unit,
     ) {
-      Timber.d("Starting OAuth for $host")
+      Timber.d("Starting OAuth")
 
       return provideAuthService()
         .startOAuth(
@@ -430,7 +630,7 @@ class LissenMediaProvider
       host: String,
       account: UserAccount,
     ) {
-      Timber.d("Post-login setup for $host")
+      Timber.d("Post-login setup")
       provideAuthService()
         .persistCredentials(
           host = host,
@@ -521,16 +721,17 @@ class LissenMediaProvider
     }
 
     /**
-     * Both progresses are canonical positions: the cache only ever stores canonical ones and
-     * the channel item has been canonicalized before getting here.
+     * Picks the position to resume from with [chooseProgress]: the server's, unless the local one
+     * is still pending (offline listening not yet synced) and more recent. Both are canonical:
+     * the cache only ever stores canonical positions and the channel item has been canonicalized
+     * before getting here.
      */
     private suspend fun mergeLocalItemProgress(detailedItem: DetailedItem): DetailedItem {
       val cachedProgress = localCacheRepository.fetchPlayingItemProgress(detailedItem.id)
       val channelProgress = detailedItem.progress
 
       val updatedProgress =
-        listOfNotNull(cachedProgress, channelProgress)
-          .maxByOrNull { it.lastUpdate }
+        chooseProgress(local = cachedProgress, server = channelProgress)
           ?: return detailedItem
 
       Timber.d(
@@ -558,5 +759,12 @@ class LissenMediaProvider
     private companion object {
       // 2000-01-01T12:00, deliberately older than any real progress so a merge never prefers it
       private const val FALLBACK_PROGRESS_TIMESTAMP = 946728000000L
+
+      // far beyond any phone's downloads: one query lists them all
+      private const val DOWNLOADED_BOOKS_LIMIT = 10_000
+      private const val LISTENING_STATES_TIMEOUT_MS = 5_000L
+
+      // a book's full details: a little longer than Home's lists
+      private const val BOOK_SERVER_TIMEOUT_MS = 8_000L
     }
   }

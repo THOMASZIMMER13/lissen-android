@@ -105,7 +105,6 @@ class SettingsViewModelTest {
     every { playback.getSleepTimerSettings() } returns SleepTimerSettings.Default
     every { playback.getEqualizer() } returns EqualizerSettings.Default
     coEvery { equalizerBandProvider.getCapabilities() } returns EqualizerCapabilities.Unavailable
-    every { diagnostics.getAcraEnabled() } returns true
     every { connection.getSslBypass() } returns false
     every { playback.getSoftwareCodecsEnabled() } returns false
     every { diagnostics.isActivityLoggingEnabled() } returns true
@@ -426,21 +425,6 @@ class SettingsViewModelTest {
   }
 
   @Nested
-  inner class CrashReporting {
-    @Test
-    fun `preferCrashReporting updates StateFlow`() {
-      viewModel.preferCrashReporting(false)
-      assertFalse(viewModel.crashReporting.value == true)
-    }
-
-    @Test
-    fun `preferCrashReporting saves to preferences`() {
-      viewModel.preferCrashReporting(true)
-      verify { diagnostics.saveAcraEnabled(true) }
-    }
-  }
-
-  @Nested
   inner class SslBypass {
     @Test
     fun `preferBypassSsl updates StateFlow`() {
@@ -514,16 +498,18 @@ class SettingsViewModelTest {
   @Nested
   inner class LocalUrls {
     @Test
-    fun `updateLocalUrls filters out entries with empty ssid`() {
+    fun `updateLocalUrls keeps an address without wifi name, a backup address`() {
       val urls =
         listOf(
           LocalUrl(ssid = "", route = "http://192.168.1.1"),
           LocalUrl(ssid = "MyWifi", route = "http://192.168.1.2"),
+          LocalUrl(ssid = "", route = ""),
         )
       viewModel.updateLocalUrls(urls)
       verify {
         connection.saveLocalUrls(
-          match { saved -> saved.none { it.ssid.isEmpty() } },
+          // clean() ends each address with a slash; the empty row is dropped
+          match { saved -> saved.map { it.route } == listOf("http://192.168.1.1/", "http://192.168.1.2/") },
         )
       }
     }
@@ -1024,7 +1010,7 @@ class SettingsViewModelTest {
   inner class ConfigBackup {
     @Test
     fun `provideConfigArchive delegates to the config provider`() {
-      val file = java.io.File("lissen-settings.json")
+      val file = java.io.File("lisio-settings.json")
       every { configProvider.exportConfigFile() } returns file
 
       assertEquals(file, viewModel.provideConfigArchive())

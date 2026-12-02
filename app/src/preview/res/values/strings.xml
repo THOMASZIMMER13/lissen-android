@@ -1,0 +1,4 @@
+<resources>
+    <!-- The preview build's launcher name. -->
+    <string name="app_name" translatable="false">Lisio</string>
+</resources>

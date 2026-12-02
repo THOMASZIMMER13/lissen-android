@@ -9,9 +9,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.grakovne.lissen.common.EpisodeOrderingConfiguration
+import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.Bookmark
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.LibraryType
@@ -20,6 +22,7 @@ import org.grakovne.lissen.domain.TimerOption
 import org.grakovne.lissen.persistence.preferences.LibraryPreferences
 import org.grakovne.lissen.persistence.preferences.PlaybackPreferences
 import org.grakovne.lissen.playback.MediaRepository
+import org.grakovne.lissen.playback.PlaybackInterruption
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -34,14 +37,26 @@ class PlayerViewModel
   ) : ViewModel() {
     val book: StateFlow<DetailedItem?> = mediaRepository.playingBook
 
+    /** The next book of the series once the playing one has ended (null otherwise). */
+    val nextInSeries: StateFlow<Book?> = mediaRepository.nextInSeries
+
     /** The stored ordering of the item the screen shows, which may not be the playing one yet. */
     fun episodeOrdering(itemId: String): Flow<EpisodeOrderingConfiguration?> = libraryPreferences.episodeOrderingFlow.map { it[itemId] }
+
+    /** Library type to fall back on when the playing item does not carry its own. */
+    fun preferredLibraryType(): LibraryType? = libraryPreferences.getPreferredLibrary()?.type
 
     val currentChapterIndex: StateFlow<Int> = mediaRepository.currentChapterIndex
     val currentChapterPosition: StateFlow<Double> = mediaRepository.currentChapterPosition
 
     val currentChapterDuration: StateFlow<Double> = mediaRepository.currentChapterDuration
     val totalPosition: StateFlow<Double> = mediaRepository.totalPosition
+
+    /**
+     * The position to the whole second, emitted only when that second changes: for what shows a
+     * time to the second, at half the rate of [totalPosition] (published every 500 ms).
+     */
+    fun wholeSecondPosition(): Flow<Int> = totalPosition.map { it.toInt() }.distinctUntilChanged()
 
     val timerOption: StateFlow<TimerOption?> = mediaRepository.timerOption
     val timerRemaining: StateFlow<Long?> = mediaRepository.timerRemaining
@@ -52,6 +67,8 @@ class PlayerViewModel
     val isPlaybackReady: StateFlow<Boolean> = mediaRepository.isPlaybackReady
     val playbackSpeed: StateFlow<Float> = mediaRepository.playbackSpeed
     val preparingError: StateFlow<Boolean> = mediaRepository.mediaPreparingError
+
+    val playbackInterruption: StateFlow<PlaybackInterruption> = mediaRepository.playbackInterruption
 
     private val _searchRequested = MutableStateFlow(false)
     val searchRequested: StateFlow<Boolean> = _searchRequested.asStateFlow()

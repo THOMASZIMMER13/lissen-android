@@ -10,7 +10,6 @@ import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.MaterialTheme.typography
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,23 +19,25 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.grakovne.lissen.R
 import org.grakovne.lissen.common.AudioFocusLossPolicy
 import org.grakovne.lissen.ui.screens.settings.composable.CommonSettingsItem
 import org.grakovne.lissen.ui.screens.settings.composable.CommonSettingsItemComposable
+import org.grakovne.lissen.ui.screens.settings.composable.settingsItem
 import org.grakovne.lissen.viewmodel.SettingsViewModel
 
 @Composable
 fun AudioFocusLossPolicyComposable(viewModel: SettingsViewModel) {
   val context = LocalContext.current
   var expanded by remember { mutableStateOf(false) }
-  val policy by viewModel.audioFocusLossPolicy.collectAsState()
+  val policy by viewModel.audioFocusLossPolicy.collectAsStateWithLifecycle()
 
   Row(
     modifier =
       Modifier
         .fillMaxWidth()
-        .clickable { expanded = true }
+        .settingsItem(onClickLabel = stringResource(R.string.a11y_action_change)) { expanded = true }
         .padding(horizontal = 24.dp, vertical = 12.dp),
   ) {
     Column(modifier = Modifier.weight(1f)) {

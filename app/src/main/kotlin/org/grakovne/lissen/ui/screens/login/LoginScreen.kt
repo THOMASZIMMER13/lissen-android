@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -38,7 +39,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +50,11 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -60,11 +65,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import org.grakovne.lissen.R
 import org.grakovne.lissen.channel.common.AuthMethod
 import org.grakovne.lissen.channel.common.makeText
+import org.grakovne.lissen.common.isCleartextRemoteUrl
 import org.grakovne.lissen.ui.adaptive.isWideLayout
 import org.grakovne.lissen.ui.extensions.withMinimumTime
 import org.grakovne.lissen.ui.navigation.AppNavigationService
@@ -80,14 +87,14 @@ fun LoginScreen(
   navController: AppNavigationService,
   viewModel: LoginViewModel = hiltViewModel(),
 ) {
-  val loginState by viewModel.loginState.collectAsState()
+  val loginState by viewModel.loginState.collectAsStateWithLifecycle()
 
-  val host by viewModel.host.collectAsState()
-  val username by viewModel.username.collectAsState()
-  val password by viewModel.password.collectAsState()
+  val host by viewModel.host.collectAsStateWithLifecycle()
+  val username by viewModel.username.collectAsStateWithLifecycle()
+  val password by viewModel.password.collectAsStateWithLifecycle()
 
-  val authMethods by viewModel.authMethods.collectAsState()
-  val customOAuthLoginButton by viewModel.customOAuthLoginButtonText.collectAsState()
+  val authMethods by viewModel.authMethods.collectAsStateWithLifecycle()
+  val customOAuthLoginButton by viewModel.customOAuthLoginButtonText.collectAsStateWithLifecycle()
 
   var showPassword by remember { mutableStateOf(false) }
 
@@ -127,7 +134,7 @@ fun LoginScreen(
 
     when (loginState) {
       is LoginState.Success -> {
-        navController.showLibrary(clearHistory = true)
+        navController.showHomeAsRoot()
       }
 
       is LoginState.Error -> {
@@ -185,7 +192,8 @@ fun LoginScreen(
                   letterSpacing = 1.5.sp,
                   textAlign = TextAlign.Center,
                 ),
-              modifier = Modifier.padding(vertical = 32.dp),
+              // the screen's heading, so TalkBack users can jump to it and know where they are
+              modifier = Modifier.padding(vertical = 32.dp).semantics { heading() },
             )
 
             OutlinedTextField(
@@ -193,6 +201,21 @@ fun LoginScreen(
               onValueChange = { viewModel.setHost(it.trim()) },
               keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
               label = { Text(stringResource(R.string.hint_server_url_input)) },
+              // A warning, not a block: http:// to a server on the internet sends the password
+              // and the listening unencrypted. Shown under the field, read with it by TalkBack
+              // and announced politely when it appears.
+              supportingText =
+                if (isCleartextRemoteUrl(host)) {
+                  {
+                    Text(
+                      text = stringResource(R.string.login_cleartext_warning),
+                      color = colorScheme.error,
+                      modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                  }
+                } else {
+                  null
+                },
               shape = RoundedCornerShape(16.dp),
               singleLine = true,
               modifier =
@@ -225,7 +248,12 @@ fun LoginScreen(
                 ) {
                   Icon(
                     imageVector = if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                    contentDescription = stringResource(R.string.login_screen_show_password_hint),
+                    contentDescription =
+                      if (showPassword) {
+                        stringResource(R.string.login_screen_hide_password_hint)
+                      } else {
+                        stringResource(R.string.login_screen_show_password_hint)
+                      },
                   )
                 }
               },
@@ -248,6 +276,8 @@ fun LoginScreen(
             ) {
               Button(
                 onClick = { withNetworkPermission { viewModel.login() } },
+                // no second submission while a login is in flight
+                enabled = loginState !is LoginState.Loading,
                 modifier =
                   Modifier
                     .weight(1f)
@@ -299,53 +329,71 @@ fun LoginScreen(
               }
             }
 
+            val loading = loginState is LoginState.Loading
             val isEnabled = authMethods.contains(AuthMethod.O_AUTH)
-            val oAuthButtonText =
-              when {
-                isEnabled.not() -> ""
-                customOAuthLoginButton != null -> customOAuthLoginButton
-                else -> stringResource(R.string.login_screen_open_id_button)
-              }
 
-            TextButton(
-              onClick = { withNetworkPermission { viewModel.startOAuth() } },
-              enabled = isEnabled,
-              colors = ButtonDefaults.textButtonColors(contentColor = colorScheme.onSurface),
-              modifier =
-                Modifier
-                  .fillMaxWidth()
-                  .padding(top = 12.dp),
-            ) {
-              Text(
-                text = oAuthButtonText ?: stringResource(R.string.login_screen_open_id_button),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style =
-                  typography.bodyMedium.copy(
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 0.6.sp,
-                    color =
-                      if (isEnabled) {
-                        colorScheme.primary
-                      } else {
-                        colorScheme.onSurface.copy(
-                          alpha = 0f,
-                        )
-                      },
-                  ),
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-              )
+            // Only composed when the server offers OpenID: a disabled button with an invisible
+            // label used to be a nameless "Button, disabled" stop for TalkBack.
+            if (isEnabled) {
+              TextButton(
+                onClick = { withNetworkPermission { viewModel.startOAuth() } },
+                enabled = loading.not(),
+                colors = ButtonDefaults.textButtonColors(contentColor = colorScheme.onSurface),
+                modifier =
+                  Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp),
+              ) {
+                Text(
+                  text = customOAuthLoginButton ?: stringResource(R.string.login_screen_open_id_button),
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                  style =
+                    typography.bodyMedium.copy(
+                      fontSize = 16.sp,
+                      fontWeight = FontWeight.Medium,
+                      letterSpacing = 0.6.sp,
+                      color = colorScheme.primary,
+                    ),
+                  textAlign = TextAlign.Center,
+                  modifier = Modifier.fillMaxWidth(),
+                )
+              }
+            } else {
+              // keeps the layout height of the button it replaces
+              Spacer(modifier = Modifier.height(52.dp))
             }
 
-            CircularProgressIndicator(
-              color = colorScheme.primary,
-              strokeWidth = 4.dp,
+            // The spinner is only composed while connecting, and hidden from TalkBack: the
+            // status text below speaks for it. It used to be always present, only made
+            // invisible, which left a permanent ghost stop.
+            Box(
               modifier =
                 Modifier
                   .padding(vertical = 20.dp)
-                  .alpha(if (loginState !is LoginState.Idle) 1f else 0f),
+                  .size(40.dp),
+              contentAlignment = Alignment.Center,
+            ) {
+              if (loading) {
+                CircularProgressIndicator(
+                  color = colorScheme.primary,
+                  strokeWidth = 4.dp,
+                  modifier = Modifier.clearAndSetSemantics {},
+                )
+              }
+            }
+
+            // Always composed (empty when idle, so TalkBack skips it) so that the polite live
+            // region reliably announces "Connecting…" as soon as a login starts.
+            Text(
+              text = if (loading) stringResource(R.string.login_in_progress) else "",
+              style = typography.bodyMedium,
+              color = colorScheme.onBackground,
+              textAlign = TextAlign.Center,
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .semantics { liveRegion = LiveRegionMode.Polite },
             )
           }
         }

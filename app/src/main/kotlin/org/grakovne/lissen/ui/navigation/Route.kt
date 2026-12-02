@@ -7,6 +7,11 @@ const val ROUTE_PLAYER = "player_screen"
 const val ROUTE_SETTINGS = "settings_screen"
 const val ROUTE_LOGIN = "login_screen"
 
+// Bottom navigation top-level destinations (AudioBooth-style tab bar).
+const val ROUTE_HOME = "home_screen"
+const val ROUTE_DOWNLOADS = "downloads_screen"
+const val ROUTE_SEARCH = "search_screen"
+
 const val ROUTE_SETTINGS_CACHED_ITEMS = "$ROUTE_SETTINGS/cached_items"
 const val ROUTE_SETTINGS_CACHE = "$ROUTE_SETTINGS/cache_settings"
 const val ROUTE_SETTINGS_LOCAL_URL = "$ROUTE_SETTINGS/local_url"

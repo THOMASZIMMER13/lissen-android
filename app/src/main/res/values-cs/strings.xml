@@ -37,7 +37,6 @@
     <string name="the_offline_library_is_empty">Zatím žádné uložené knihy</string>
     <string name="audiobookshelf_server_is_required">Je vyžadován Audiobookshelf server</string>
     <string name="no_internet_connection">Žádné internetové připojení</string>
-    <string name="app_crach_toast">Omlouváme se za pád aplikace\nZáznamy chyb byly odeslány na analýzu</string>
     <string name="playback_speed_title">Rychlost přehrávání</string>
     <string name="color_scheme_follow_system">Systém</string>
     <string name="color_scheme_light">Světlé</string>
@@ -139,8 +138,6 @@
     <string name="playing_item_details_time_remaining">Zbývající čas</string>
     <string name="settings_screen_advanced_preferences_title">Pokročilé</string>
     <string name="settings_screen_advanced_preferences_description">Diagnostika, protokoly a další možnosti</string>
-    <string name="settings_screen_crash_report_title">Hlášení pádů</string>
-    <string name="settings_screen_crash_report_description">Odesílat hlášení při pádu aplikace</string>
     <string name="settings_screen_software_codecs_enabled_title">Vynutit softwarové dekódování</string>
     <string name="settings_screen_software_codecs_enabled_description">Použít softwarové kodeky pro audio</string>
     <string name="settings_download_automatically_title">Stahovat automaticky</string>

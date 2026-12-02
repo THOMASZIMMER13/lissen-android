@@ -1,6 +1,5 @@
 package org.grakovne.lissen.ui.screens.settings.composable
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -27,6 +27,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import org.grakovne.lissen.ui.components.LissenModalBottomSheet
 
@@ -57,6 +59,7 @@ fun CommonSettingsItemComposable(
 
         LazyColumn(modifier = Modifier.fillMaxWidth()) {
           itemsIndexed(items) { index, item ->
+            val isSelected = item.id == activeItem?.id
             ListItem(
               leadingContent = {
                 item.icon?.let {
@@ -94,7 +97,7 @@ fun CommonSettingsItemComposable(
                   }
                 },
               trailingContent = {
-                if (item.id == activeItem?.id) {
+                if (isSelected) {
                   Icon(
                     imageVector = selectedImage,
                     contentDescription = null,
@@ -105,14 +108,18 @@ fun CommonSettingsItemComposable(
               modifier =
                 Modifier
                   .fillMaxWidth()
-                  .clickable(
+                  // selectable exposes the row as a single-choice option; TalkBack now
+                  // announces which one is selected (the trailing check is only visual).
+                  .selectable(
+                    selected = isSelected,
                     enabled = item.enabled,
+                    role = Role.RadioButton,
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() },
                   ) {
                     activeItem = item
                     onItemSelected(item)
-                  },
+                  }.semantics(mergeDescendants = true) {},
             )
             if (index < items.lastIndex) {
               HorizontalDivider()

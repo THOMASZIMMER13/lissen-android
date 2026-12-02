@@ -1,3 +1,19 @@
+# Lisio
+
+[![Build Lisio](https://github.com/THOMASZIMMER13/lissen-android/actions/workflows/fork_apk.yml/badge.svg)](https://github.com/THOMASZIMMER13/lissen-android/actions/workflows/fork_apk.yml)
+
+Lisio est un client Android pour Audiobookshelf, fork de Lissen pensé pour une écoute **au lecteur d'écran**, sans regarder l'écran :
+
+- **TalkBack** : libellés et rôles sur chaque contrôle, retours vocaux pour les actions en arrière-plan (téléchargements, favoris, erreurs, fin de livre, session expirée), curseur de lecture calme et réglé sur le pas d'avance.
+- **Navigation par onglets** : Accueil, Bibliothèque, Recherche et Téléchargements, avec mini-lecteur sur chaque onglet.
+- **Téléchargements avancés** : choix des épisodes d'un podcast, file d'attente fiable, notification avec bouton Annuler, et progression hors ligne renvoyée au serveur dès le retour du réseau.
+
+Il s'installe à côté de l'application d'origine (identifiant `org.grakovne.lissen.access`) et ne transmet aucun rapport de plantage. Les APK sont produits par l'intégration continue de ce dépôt.
+
+Projet original : [Lissen](https://github.com/GrakovNe/lissen-android) de [GrakovNe](https://github.com/GrakovNe), sous la même licence. La présentation ci-dessous est celle du projet original.
+
+---
+
 # Lissen - Clean Audiobookshelf Player
 [![Build Lissen App](https://github.com/GrakovNe/lissen-android/actions/workflows/app_build.yml/badge.svg)](https://github.com/GrakovNe/lissen-android/actions/workflows/app_build.yml)
 

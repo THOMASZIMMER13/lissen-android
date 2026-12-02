@@ -12,6 +12,7 @@ import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.content.cache.common.SeriesCoverComposer
 import org.grakovne.lissen.content.cache.common.writeToFile
+import org.grakovne.lissen.domain.CoverSize
 import timber.log.Timber
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -63,8 +64,9 @@ class SeriesCoverProvider
           coverItemIds
             .map { itemId ->
               async {
+                // pieces of a composite: thumbnails are enough
                 mediaProvider
-                  .fetchBookCover(itemId)
+                  .fetchBookCover(itemId, CoverSize.THUMBNAIL)
                   .fold(onSuccess = { it }, onFailure = { null })
               }
             }.awaitAll()

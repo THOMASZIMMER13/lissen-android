@@ -73,6 +73,10 @@ class SleepTimerFadeService
               onTimerCancelled()
             }
 
+            PlaybackEvent.TimerPaused -> {
+              onTimerPaused()
+            }
+
             else -> {}
           }
         }
@@ -139,6 +143,22 @@ class SleepTimerFadeService
         fading = false
         restoreVolume()
       }
+    }
+
+    /**
+     * A chapter-end timer stops counting while playback is paused, but the ramp runs on the wall
+     * clock: left alone it would reach silence during the pause, and the listener would resume
+     * in silence until the chapter ends. So the ramp is dropped and the volume restored; the
+     * first tick after resuming starts a full fade over the time actually left. (A duration
+     * timer keeps counting through a pause, and its fade continues on purpose.)
+     */
+    private fun onTimerPaused() {
+      if (!fading) return
+
+      fadeJob?.cancel()
+      fadeJob = null
+      fading = false
+      restoreVolume()
     }
 
     private fun restoreAfterPlaybackStopped() {

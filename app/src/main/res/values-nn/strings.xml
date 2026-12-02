@@ -114,7 +114,6 @@
     <string name="offline_cache_is_empty">Ingen lagret innhold ennå</string>
     <string name="settings_screen_cached_items_title">Nedlastinger</string>
     <string name="settings_screen_cached_items_hint">Administrer lagret innhold</string>
-    <string name="app_crach_toast">Beklager at appen krasjet\nLoggfilene er sendt til analyse</string>
     <string name="timer_option_disabled">Funksjonshemmet</string>
     <string name="timer_option_after_current_chapter">Når kapitlet slutter</string>
     <string name="timer_option_after_current_episode">Når episoden er slutt</string>
@@ -137,8 +136,6 @@
     <string name="playing_item_details_time_remaining">Gjenværende tid</string>
     <string name="settings_screen_advanced_preferences_title">Avansert</string>
     <string name="settings_screen_advanced_preferences_description">Diagnostikk, logger og andre alternativer</string>
-    <string name="settings_screen_crash_report_title">Feilrapportering</string>
-    <string name="settings_screen_crash_report_description">Send rapporter hvis appen krasjer</string>
     <string name="settings_screen_software_codecs_enabled_title">Tving programvaren til å dekode</string>
     <string name="settings_screen_software_codecs_enabled_description">Bruk programvarekodeker for lydavspilling</string>
     <string name="settings_download_automatically_title">Last ned automatisk</string>

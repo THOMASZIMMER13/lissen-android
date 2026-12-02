@@ -1,0 +1,98 @@
+name: Fork instrumented tests
+
+# The upstream instrumented workflow needs its self-hosted runner and is skipped on forks.
+# This one runs the instrumented tests on a GitHub-hosted emulator: database migrations,
+# playback, cache, Android Auto tree, widgets and component UI tests, at every push, in its own
+# workflow so it never delays the APK. The end-to-end tests (package org.grakovne.lissen.ui,
+# *E2ETest) sign in to the public upstream demo server, which this fork does not control: they
+# run only when asked (Actions > Fork instrumented tests > Run workflow > end-to-end).
+
+on:
+  push:
+    branches: [ "**" ]
+  workflow_dispatch:
+    inputs:
+      e2e:
+        description: "Also run the end-to-end tests (they use the public demo server)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: fork-instrumented-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  instrumented-tests:
+    if: github.repository != 'GrakovNe/lissen-android'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set Up JDK
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'zulu'
+          java-version: '25'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Change wrapper permissions
+        run: chmod +x ./gradlew
+
+      # The emulator's data partition needs room the runner does not leave by default (it failed
+      # with 7.2 GB free for an 8 GB partition): drop toolchains this job never uses.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /usr/local/lib/node_modules "$AGENT_TOOLSDIRECTORY/CodeQL" || true
+          df -h /
+
+      # Hardware acceleration for the emulator on GitHub's Linux runners.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # Every *E2ETest class by its full name (they all live in org.grakovne.lissen.ui, but that
+      # package filter would also drop ui.components and ui.screens tests).
+      - name: Select tests
+        id: select
+        run: |
+          if [ "${{ inputs.e2e }}" = "true" ]; then
+            echo "args=" >> "$GITHUB_OUTPUT"
+          else
+            classes=$(find app/src/androidTest -name '*E2ETest.kt' -exec basename {} .kt \; | sort | sed 's/^/org.grakovne.lissen.ui./' | paste -sd, -)
+            echo "Excluded end-to-end tests: $classes"
+            echo "args=-Pandroid.testInstrumentationRunnerArguments.notClass=$classes" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run instrumented tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          heap-size: 512M
+          # plenty for the app and its tests, and fits the runner's disk
+          disk-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: |
+            adb shell settings put global hide_error_dialogs 1
+            ./gradlew :app:connectedDebugAndroidTest ${{ steps.select.outputs.args }} -Proom.schemaLocation=$GITHUB_WORKSPACE/app/schemas
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: instrumented-test-results-${{ github.sha }}
+          path: |
+            app/build/reports/androidTests/
+            app/build/outputs/androidTest-results/
+          if-no-files-found: ignore

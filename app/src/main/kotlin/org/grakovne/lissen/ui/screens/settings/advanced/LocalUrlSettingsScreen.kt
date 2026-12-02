@@ -2,6 +2,7 @@ package org.grakovne.lissen.ui.screens.settings.advanced
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,7 +30,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import org.grakovne.lissen.R
 import org.grakovne.lissen.domain.connection.LocalUrl
@@ -60,7 +61,7 @@ import kotlin.math.max
 @Composable
 fun LocalUrlSettingsScreen(onBack: () -> Unit) {
   val settingsViewModel: SettingsViewModel = hiltViewModel()
-  val localUrls = settingsViewModel.localUrls.collectAsState()
+  val localUrls = settingsViewModel.localUrls.collectAsStateWithLifecycle()
 
   val context = LocalContext.current
 
@@ -105,7 +106,9 @@ fun LocalUrlSettingsScreen(onBack: () -> Unit) {
 
         itemsIndexed(customHeaders) { index, header ->
           LocalUrlComposable(
-            enabled = hasPermissions,
+            // always editable: without the permissions the Wi-Fi name is not detected, but the
+            // address still serves as a backup
+            enabled = true,
             url = header,
             onChanged = { newPair ->
               val updatedList = customHeaders.toMutableList()
@@ -138,8 +141,16 @@ fun LocalUrlSettingsScreen(onBack: () -> Unit) {
     },
     floatingActionButtonPosition = FabPosition.Center,
     floatingActionButton = {
-      when (hasPermissions) {
-        true -> {
+      // the permission banners stay offered (for the Wi-Fi name) but no longer block anything
+      Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        if (hasPermissions.not()) {
+          when (hasLocationPermission) {
+            false -> LocationPermissionBanner { hasLocationPermission = it }
+            true -> LocalNetworkPermissionBanner { hasLocalNetworkPermission = it }
+          }
+        }
+
+        run {
           FloatingActionButton(
             containerColor = colorScheme.primary,
             shape = CircleShape,
@@ -157,13 +168,6 @@ fun LocalUrlSettingsScreen(onBack: () -> Unit) {
               imageVector = Icons.Filled.Add,
               contentDescription = stringResource(R.string.a11y_add),
             )
-          }
-        }
-
-        false -> {
-          when (hasLocationPermission) {
-            false -> LocationPermissionBanner { hasLocationPermission = it }
-            true -> LocalNetworkPermissionBanner { hasLocalNetworkPermission = it }
           }
         }
       }

@@ -19,7 +19,6 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,10 +28,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.grakovne.lissen.R
 import org.grakovne.lissen.content.cache.persistent.CacheState
@@ -57,16 +61,29 @@ fun NavigationBarComposable(
   modifier: Modifier = Modifier,
   libraryType: LibraryType,
 ) {
-  val cacheProgress: CacheState by contentCachingModelView.getProgress(book.id).collectAsState()
-  val timerOption by playerViewModel.timerOption.collectAsState()
-  val timerRemaining by playerViewModel.timerRemaining.collectAsState()
-  val playbackSpeed by playerViewModel.playbackSpeed.collectAsState()
-  val playingQueueExpanded by playerViewModel.playingQueueExpanded.collectAsState()
+  val cacheProgress: CacheState by remember(book.id) { contentCachingModelView.getProgress(book.id) }
+    .collectAsStateWithLifecycle(initialValue = CacheState(CacheStatus.Idle))
+  val timerOption by playerViewModel.timerOption.collectAsStateWithLifecycle()
+  val timerRemaining by playerViewModel.timerRemaining.collectAsStateWithLifecycle()
+  val playbackSpeed by playerViewModel.playbackSpeed.collectAsStateWithLifecycle()
+  val playingQueueExpanded by playerViewModel.playingQueueExpanded.collectAsStateWithLifecycle()
   val hasEpisodes = book.chapters.isNotEmpty()
 
-  val isMetadataCached by remember(book.id) { contentCachingModelView.provideCacheState(book.id) }.collectAsState(initial = false)
-  val totalPosition by playerViewModel.totalPosition.collectAsState()
-  val remainingChapters = (book.chapters.size - calculateChapterIndex(book, totalPosition)).coerceAtLeast(1)
+  val isMetadataCached by remember(book.id) {
+    contentCachingModelView.provideCacheState(book.id)
+  }.collectAsStateWithLifecycle(initialValue = false)
+  // Only the chapter matters here: derived from the position, so this whole bar recomposes at
+  // a chapter change rather than at every 500 ms position tick.
+  val chapterIndexFlow =
+    remember(book) {
+      playerViewModel.totalPosition
+        .map { calculateChapterIndex(book, it) }
+        .distinctUntilChanged()
+    }
+  val chapterIndex by chapterIndexFlow.collectAsStateWithLifecycle(
+    initialValue = calculateChapterIndex(book, playerViewModel.totalPosition.value),
+  )
+  val remainingChapters = (book.chapters.size - chapterIndex).coerceAtLeast(1)
 
   var playbackSpeedExpanded by remember { mutableStateOf(false) }
   var timerExpanded by remember { mutableStateOf(false) }
@@ -292,9 +309,12 @@ private fun DownloadProgressIcon(
 ) {
   if (cacheState.status is CacheStatus.Caching) {
     val iconSize = size - 2.dp
+    val percent = (cacheState.progress.coerceIn(0.0, 1.0) * 100).toInt()
+    // Announce the active download and its progress; without it the spinner is silent to TalkBack.
+    val progressDescription = stringResource(R.string.player_screen_download_in_progress, percent)
     CircularProgressIndicator(
       progress = { cacheState.progress.coerceIn(0.0, 1.0).toFloat() },
-      modifier = Modifier.size(iconSize),
+      modifier = Modifier.size(iconSize).semantics { contentDescription = progressDescription },
       strokeWidth = iconSize * 0.1f,
       color = colorScheme.primary,
       trackColor = LocalContentColor.current,

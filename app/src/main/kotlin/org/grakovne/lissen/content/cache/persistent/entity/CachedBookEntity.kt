@@ -1,6 +1,7 @@
 package org.grakovne.lissen.content.cache.persistent.entity
 
 import androidx.annotation.Keep
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -122,6 +123,9 @@ data class MediaProgressEntity(
   val currentTime: Double,
   val isFinished: Boolean,
   val lastUpdate: Long,
+  // set by every local write from playback, cleared once the server acknowledged that exact
+  // write: a pending row is listening the server has not seen yet (offline, server down...)
+  @ColumnInfo(defaultValue = "0") val pendingSync: Boolean = false,
 ) : Serializable
 
 @Keep

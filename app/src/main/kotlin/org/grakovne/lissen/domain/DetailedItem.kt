@@ -48,6 +48,8 @@ data class MediaProgress(
   val currentTime: Double,
   val isFinished: Boolean,
   val lastUpdate: Long,
+  // only ever true for a local position the server has not acknowledged yet
+  val pendingSync: Boolean = false,
 ) : Serializable
 
 @Keep

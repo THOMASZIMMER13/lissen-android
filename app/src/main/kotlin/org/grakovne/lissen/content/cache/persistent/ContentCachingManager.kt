@@ -1,6 +1,7 @@
 package org.grakovne.lissen.content.cache.persistent
 
 import android.content.Context
+import android.os.StatFs
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flow
@@ -14,6 +15,7 @@ import org.grakovne.lissen.content.cache.persistent.api.CachedBookRepository
 import org.grakovne.lissen.content.cache.persistent.api.CachedLibraryRepository
 import org.grakovne.lissen.domain.BookFile
 import org.grakovne.lissen.domain.CacheStatus
+import org.grakovne.lissen.domain.CoverSize
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.DownloadOption
 import org.grakovne.lissen.domain.PlayingChapter
@@ -154,6 +156,30 @@ class ContentCachingManager
 
     fun hasMetadataCached(mediaItemId: String) = bookRepository.provideCacheState(mediaItemId)
 
+    /** The ids of every downloaded book, as one flow for a whole list. */
+    fun provideCachedBookIds() = bookRepository.provideCachedBookIds()
+
+    /**
+     * The space taken by each downloaded book (its folder) and in all, and the space left on the
+     * storage that holds them (the internal storage or the SD card picked in the settings).
+     */
+    suspend fun measureDownloads(bookIds: Set<String>): DownloadsSpace =
+      withContext(Dispatchers.IO) {
+        val bytesPerBook = bookIds.associateWith { properties.provideBookCache(it).folderSize() }
+        val storage = properties.provideActiveStorage()
+        val freeBytes =
+          runCatching {
+            StatFs(generateSequence(storage) { it.parentFile }.first { it.exists() }.path).availableBytes
+          }.getOrDefault(0L)
+
+        DownloadsSpace(
+          bookCount = bookIds.size,
+          usedBytes = bytesPerBook.values.sum(),
+          freeBytes = freeBytes,
+          bytesPerBook = bytesPerBook,
+        )
+      }
+
     fun hasMetadataCached(
       mediaItemId: String,
       chapterId: String,
@@ -191,7 +217,7 @@ class ContentCachingManager
             }
 
           if (!response.isSuccessful) {
-            Timber.e("Unable to cache media content: $response")
+            Timber.e("Unable to cache media content: HTTP ${response.code}")
             response.close()
             return@withContext CacheState(CacheStatus.Error)
           }
@@ -236,8 +262,10 @@ class ContentCachingManager
       val file = properties.provideBookCoverPath(book.id)
 
       return withContext(Dispatchers.IO) {
+        // the large size (1024 px) is plenty for the player, offline too: the original could be
+        // several megabytes kept for every downloaded book
         channel
-          .fetchBookCover(book.id)
+          .fetchBookCover(book.id, CoverSize.LARGE.width)
           .fold(
             onSuccess = { cover ->
               try {

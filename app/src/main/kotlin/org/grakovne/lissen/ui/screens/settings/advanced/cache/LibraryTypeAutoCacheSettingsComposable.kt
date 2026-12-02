@@ -10,7 +10,6 @@ import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.MaterialTheme.typography
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,10 +19,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.grakovne.lissen.R
 import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.ui.screens.settings.composable.CommonSettingsItem
 import org.grakovne.lissen.ui.screens.settings.composable.CommonSettingsMultiItemComposable
+import org.grakovne.lissen.ui.screens.settings.composable.settingsItem
 import org.grakovne.lissen.viewmodel.SettingsViewModel
 
 @Composable
@@ -33,16 +34,18 @@ fun LibraryTypeAutoCacheSettingsComposable(
 ) {
   val context = LocalContext.current
   var libraryTypeExpanded by remember { mutableStateOf(false) }
-  val preferredDownloadOption by viewModel.preferredAutoDownloadOption.collectAsState()
-  val preferredLibraryTypes by viewModel.preferredAutoDownloadLibraryTypes.collectAsState()
+  val preferredDownloadOption by viewModel.preferredAutoDownloadOption.collectAsStateWithLifecycle()
+  val preferredLibraryTypes by viewModel.preferredAutoDownloadLibraryTypes.collectAsStateWithLifecycle()
   val libraryTypesState = LibraryType.meaningfulTypes.map { it to preferredLibraryTypes.contains(it) }
 
   Row(
     modifier =
       Modifier
         .fillMaxWidth()
-        .clickable(enabled = preferredDownloadOption != null) { libraryTypeExpanded = true }
-        .padding(horizontal = 24.dp, vertical = 12.dp),
+        .settingsItem(onClickLabel = stringResource(R.string.a11y_action_change), enabled = preferredDownloadOption != null) {
+          libraryTypeExpanded =
+            true
+        }.padding(horizontal = 24.dp, vertical = 12.dp),
   ) {
     Column(
       modifier = Modifier.weight(1f),

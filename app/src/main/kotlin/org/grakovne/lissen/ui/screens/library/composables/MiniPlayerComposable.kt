@@ -34,7 +34,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,8 +55,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.ImageLoader
 import coil3.request.ImageRequest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import org.grakovne.lissen.R
 import org.grakovne.lissen.common.snapProgress
 import org.grakovne.lissen.common.withHaptic
@@ -80,6 +82,10 @@ fun MiniPlayerComposable(
 
   val openLabel = stringResource(R.string.a11y_open)
   val closeLabel = stringResource(R.string.mini_player_action_close)
+
+  // the second line: the chapter playing now, the author until there is one (upstream #559)
+  val currentChapterIndex by playerViewModel.currentChapterIndex.collectAsStateWithLifecycle()
+  val subtitle = provideMiniPlayerSubtitle(book, currentChapterIndex)
 
   var backgroundVisible by remember { mutableStateOf(true) }
 
@@ -195,7 +201,7 @@ fun MiniPlayerComposable(
             overflow = TextOverflow.Ellipsis,
           )
 
-          book.author?.let {
+          subtitle?.let {
             Text(
               text = it,
               style =
@@ -231,17 +237,26 @@ private fun PlaybackProgressButton(
   libraryType: LibraryType?,
   onClick: () -> Unit,
 ) {
-  val isPlaying by playerViewModel.isPlaying.collectAsState()
-  val totalPosition by playerViewModel.totalPosition.collectAsState()
+  val isPlaying by playerViewModel.isPlaying.collectAsStateWithLifecycle()
 
   val totalDuration = remember(book.id) { book.chapters.sumOf { it.duration } }
 
-  val progress =
-    calculateProgress(
-      libraryType = libraryType,
-      totalPosition = totalPosition,
-      totalDuration = totalDuration,
-    )
+  // The ring only moves by snapped steps: recompose when the visible progress changes, not at
+  // every 500 ms position tick.
+  val progressFlow =
+    remember(book.id, libraryType, totalDuration) {
+      playerViewModel.totalPosition
+        .map { calculateProgress(libraryType = libraryType, totalPosition = it, totalDuration = totalDuration) }
+        .distinctUntilChanged()
+    }
+  val progress by progressFlow.collectAsStateWithLifecycle(
+    initialValue =
+      calculateProgress(
+        libraryType = libraryType,
+        totalPosition = playerViewModel.totalPosition.value,
+        totalDuration = totalDuration,
+      ),
+  )
 
   PlaybackButton(
     isPlaying = isPlaying,
@@ -282,7 +297,7 @@ private fun PlaybackButton(
       )
       Icon(
         imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-        contentDescription = if (isPlaying) "Pause" else "Play",
+        contentDescription = if (isPlaying) stringResource(R.string.a11y_pause) else stringResource(R.string.a11y_play),
         tint = colorScheme.onBackground,
         modifier = Modifier.size(20.dp),
       )
@@ -315,3 +330,18 @@ fun CloseActionBackground() {
     )
   }
 }
+
+/**
+ * The second line of the mini player: the chapter (or podcast episode) that is playing now,
+ * falling back to the author while there is no playable chapter yet - an empty book, a stale
+ * index of a previous item, or a chapter without a title (upstream GrakovNe/lissen-android#559).
+ */
+internal fun provideMiniPlayerSubtitle(
+  book: DetailedItem,
+  chapterIndex: Int,
+): String? =
+  book.chapters
+    .getOrNull(chapterIndex)
+    ?.title
+    ?.takeIf { it.isNotBlank() }
+    ?: book.author

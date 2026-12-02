@@ -22,6 +22,7 @@ import org.grakovne.lissen.channel.common.DEFAULT_USER_AGENT
 import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.common.AudioFocusLossPolicy
 import org.grakovne.lissen.common.ColorScheme
+import org.grakovne.lissen.common.FinishedDownloadsRetention
 import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.common.LibraryOrderingConfiguration
 import org.grakovne.lissen.common.NetworkTypeAutoCache
@@ -110,6 +111,9 @@ class SettingsViewModel
     private val _preferredPlaybackVolumeBoost = MutableStateFlow(playback.getPlaybackVolumeBoost())
     val preferredPlaybackVolumeBoost: StateFlow<Int> = _preferredPlaybackVolumeBoost.asStateFlow()
 
+    private val _preferredPlaybackSpeed = MutableStateFlow(playback.getPlaybackSpeed())
+    val preferredPlaybackSpeed: StateFlow<Float> = _preferredPlaybackSpeed.asStateFlow()
+
     private val _equalizer = MutableStateFlow(playback.getEqualizer())
     val equalizer: StateFlow<EqualizerSettings> = _equalizer.asStateFlow()
 
@@ -137,9 +141,6 @@ class SettingsViewModel
 
     private val _sleepTimerFadeSeconds = MutableStateFlow(playback.getSleepTimerSettings().fadeSeconds)
     val sleepTimerFadeSeconds: StateFlow<Int> = _sleepTimerFadeSeconds.asStateFlow()
-
-    private val _crashReporting = MutableStateFlow(diagnostics.getAcraEnabled())
-    val crashReporting: StateFlow<Boolean> = _crashReporting.asStateFlow()
 
     private val _bypassSsl = MutableStateFlow(connection.getSslBypass())
     val bypassSsl: StateFlow<Boolean> = _bypassSsl.asStateFlow()
@@ -192,9 +193,9 @@ class SettingsViewModel
 
     fun provideLogArchive(): File? = logProvider.archiveLogFile()
 
-    fun provideConfigArchive(): File? {
-      Timber.d("User action: provideConfigArchive")
-      return configProvider.exportConfigFile()
+    fun provideConfigArchive(includeCustomHeaders: Boolean = false): File? {
+      Timber.d("User action: provideConfigArchive, includeCustomHeaders=$includeCustomHeaders")
+      return configProvider.exportConfigFile(includeCustomHeaders)
     }
 
     fun importSettingsJson(json: String): Boolean {
@@ -206,12 +207,6 @@ class SettingsViewModel
       Timber.d("User action: saveDefaultTimerOption option=$option")
       _defaultTimerOption.value = option
       playback.saveDefaultTimerOption(option)
-    }
-
-    fun preferCrashReporting(value: Boolean) {
-      Timber.d("User action: preferCrashReporting $value")
-      _crashReporting.value = value
-      diagnostics.saveAcraEnabled(value)
     }
 
     fun preferBypassSsl(value: Boolean) {
@@ -299,6 +294,16 @@ class SettingsViewModel
       this.library.savePreferredLibrary(library)
     }
 
+    // "Remove finished books": off, or a delay after the book is finished
+    private val _finishedDownloadsRetention = MutableStateFlow(download.getFinishedDownloadsRetention())
+    val finishedDownloadsRetention: StateFlow<FinishedDownloadsRetention> = _finishedDownloadsRetention.asStateFlow()
+
+    fun preferFinishedDownloadsRetention(retention: FinishedDownloadsRetention) {
+      Timber.d("User action: preferFinishedDownloadsRetention $retention")
+      _finishedDownloadsRetention.value = retention
+      download.saveFinishedDownloadsRetention(retention)
+    }
+
     fun preferAutoDownloadNetworkType(type: NetworkTypeAutoCache) {
       Timber.d("User action: preferAutoDownloadNetworkType $type")
       _preferredAutoDownloadNetworkType.value = type
@@ -335,6 +340,12 @@ class SettingsViewModel
       Timber.d("User action: preferPlaybackVolumeBoost $db dB")
       _preferredPlaybackVolumeBoost.value = db
       playback.savePlaybackVolumeBoost(db)
+    }
+
+    fun preferPlaybackSpeed(factor: Float) {
+      Timber.d("User action: preferPlaybackSpeed ${factor}x")
+      _preferredPlaybackSpeed.value = factor
+      playback.savePlaybackSpeed(factor)
     }
 
     fun preferEqualizerGain(
@@ -475,10 +486,12 @@ class SettingsViewModel
 
       val meaningfulRoutes =
         urls
+          // an empty address is dropped before clean(), which would give it a scheme
+          .filterNot { it.route.isBlank() }
           .map { it.clean() }
-          .distinctBy { it.ssid }
-          .filterNot { it.ssid.isEmpty() }
-          .filterNot { it.route.isEmpty() }
+          // an address without Wi-Fi name is kept: it is a backup address, tried whenever the
+          // address in use does not answer (the Wi-Fi name needs the location permission)
+          .distinctBy { it.ssid.ifEmpty { it.route } }
 
       connection.saveLocalUrls(meaningfulRoutes)
     }

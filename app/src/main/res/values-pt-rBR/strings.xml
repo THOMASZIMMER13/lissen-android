@@ -37,7 +37,6 @@
     <string name="the_offline_library_is_empty">Ainda não há livros salvos</string>
     <string name="audiobookshelf_server_is_required">É necessário um servidor Audiobookshelf</string>
     <string name="no_internet_connection">Sem conexão à internet</string>
-    <string name="app_crach_toast">Lamentamos a falha inesperada do aplicativo\nOs logs foram enviados para análise</string>
     <string name="playback_speed_title">Velocidade de reprodução</string>
     <string name="color_scheme_follow_system">Sistema</string>
     <string name="color_scheme_light">Claro</string>
@@ -138,8 +137,6 @@
     <string name="playing_item_details_time_remaining">Tempo restante</string>
     <string name="settings_screen_advanced_preferences_title">Avançado</string>
     <string name="settings_screen_advanced_preferences_description">Diagnóstico, logs e outras opções</string>
-    <string name="settings_screen_crash_report_title">Relatórios de falhas</string>
-    <string name="settings_screen_crash_report_description">Enviar relatórios se o aplicativo falhar</string>
     <string name="settings_screen_software_codecs_enabled_title">Forçar decodificação por software</string>
     <string name="settings_screen_software_codecs_enabled_description">Usar codecs de software para reprodução de áudio</string>
     <string name="settings_download_automatically_title">Baixar automaticamente</string>

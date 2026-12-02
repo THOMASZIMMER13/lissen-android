@@ -70,11 +70,11 @@ class OperationErrorTest {
   @Test
   fun `InvalidRedirectUri formats the message with auth scheme and host`() {
     every {
-      context.getString(R.string.login_error_lissen_auth_scheme_must_be_whitelisted, "lissen", "oauth")
+      context.getString(R.string.login_error_lissen_auth_scheme_must_be_whitelisted, "lissenaccess", "oauth")
     } returns "redirect-uri-error"
 
     assertEquals("redirect-uri-error", OperationError.InvalidRedirectUri.makeText(context))
-    verify { context.getString(R.string.login_error_lissen_auth_scheme_must_be_whitelisted, "lissen", "oauth") }
+    verify { context.getString(R.string.login_error_lissen_auth_scheme_must_be_whitelisted, "lissenaccess", "oauth") }
   }
 
   @Test

@@ -81,7 +81,7 @@ fun LocalUrlComposable(
       ) {
         Icon(
           imageVector = Icons.Default.DeleteOutline,
-          contentDescription = null,
+          contentDescription = stringResource(R.string.a11y_delete_local_url),
           tint =
             when (enabled) {
               true -> colorScheme.error

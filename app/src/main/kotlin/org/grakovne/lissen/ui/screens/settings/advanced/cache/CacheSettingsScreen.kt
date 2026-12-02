@@ -20,7 +20,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +28,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.grakovne.lissen.R
 import org.grakovne.lissen.ui.navigation.AppNavigationService
 import org.grakovne.lissen.ui.screens.settings.advanced.AdvancedSettingsNavigationItemComposable
@@ -43,8 +43,8 @@ fun CacheSettingsScreen(
   navController: AppNavigationService,
   viewModel: SettingsViewModel = hiltViewModel(),
 ) {
-  val preferredDownloadOption by viewModel.preferredAutoDownloadOption.collectAsState()
-  val autoDownloadDelayed by viewModel.autoDownloadDelayed.collectAsState()
+  val preferredDownloadOption by viewModel.preferredAutoDownloadOption.collectAsStateWithLifecycle()
+  val autoDownloadDelayed by viewModel.autoDownloadDelayed.collectAsStateWithLifecycle()
 
   Scaffold(
     topBar = {
@@ -86,6 +86,8 @@ fun CacheSettingsScreen(
             description = stringResource(R.string.settings_screen_delay_autodownload_description),
             initialState = autoDownloadDelayed,
           ) { viewModel.preferAutoDownloadDelayed(it) }
+
+          FinishedDownloadsSettingsComposable(viewModel)
 
           AdvancedSettingsNavigationItemComposable(
             title = stringResource(R.string.settings_screen_cached_items_title),

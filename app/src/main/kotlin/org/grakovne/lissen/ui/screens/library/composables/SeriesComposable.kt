@@ -30,8 +30,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,8 +64,14 @@ fun SeriesComposable(
   navController: AppNavigationService,
   onToggle: () -> Unit,
   onPrefetch: () -> Unit,
+  // a whole series: download it all, or remove its downloads (TalkBack actions)
+  groupActions: List<CustomAccessibilityAction> = emptyList(),
 ) {
   val context = LocalContext.current
+
+  // Announce the collapsed/expanded state of the series group to TalkBack.
+  val expandStateLabel =
+    stringResource(if (expanded) R.string.a11y_expanded else R.string.a11y_collapsed)
 
   LaunchedEffect(series.id) {
     delay(SERIES_PREFETCH_DWELL_MS)
@@ -73,8 +83,10 @@ fun SeriesComposable(
       modifier =
         Modifier
           .fillMaxWidth()
-          .semantics(mergeDescendants = true) {}
-          .clickable(role = Role.Button) { onToggle() }
+          .semantics(mergeDescendants = true) {
+            stateDescription = expandStateLabel
+            if (groupActions.isNotEmpty()) customActions = groupActions
+          }.clickable(role = Role.Button) { onToggle() }
           .testTag("seriesItem_${series.id}")
           .padding(horizontal = 4.dp, vertical = 8.dp),
       verticalAlignment = Alignment.CenterVertically,
@@ -156,7 +168,7 @@ fun SeriesComposable(
           }
 
           else -> {
-            val sequences = books.mapIndexed { index, book -> book.seriesSequence() ?: "${index + 1}" }
+            val sequences = books.mapIndexed { index, book -> book.seriesSequence(series.title) ?: "${index + 1}" }
             val widthReserve = "0".repeat(sequences.maxOfOrNull { it.length } ?: 1)
 
             books.forEachIndexed { index, book ->

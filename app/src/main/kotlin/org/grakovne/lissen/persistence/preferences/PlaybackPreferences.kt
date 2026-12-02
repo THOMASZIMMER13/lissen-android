@@ -29,6 +29,17 @@ class PlaybackPreferences
     val playbackVolumeBoostFlow: Flow<Int> = store.asFlow(KEY_VOLUME_BOOST, ::getPlaybackVolumeBoost)
     val audioFocusLossPolicyFlow: Flow<AudioFocusLossPolicy> = store.asFlow(KEY_AUDIO_FOCUS_LOSS_POLICY, ::getAudioFocusLossPolicy)
     val equalizerFlow: Flow<EqualizerSettings> = store.asFlow(KEY_EQUALIZER, ::getEqualizer)
+    val rewindOnPauseSecondsFlow: Flow<Int> = store.asFlow(KEY_REWIND_ON_PAUSE_SECONDS, ::getRewindOnPauseSeconds)
+
+    /** "Rewind on pause": how many seconds playback goes back when paused; 0, the default, is off. */
+    fun getRewindOnPauseSeconds(): Int =
+      runCatching { store.getInt(KEY_REWIND_ON_PAUSE_SECONDS, 0) }
+        .getOrDefault(0)
+        .coerceIn(0, MAX_REWIND_ON_PAUSE_SECONDS)
+
+    fun saveRewindOnPauseSeconds(seconds: Int) {
+      store.putInt(KEY_REWIND_ON_PAUSE_SECONDS, seconds.coerceIn(0, MAX_REWIND_ON_PAUSE_SECONDS))
+    }
 
     fun getPlaybackVolumeBoost(): Int =
       try {
@@ -211,6 +222,10 @@ class PlaybackPreferences
     companion object {
       private const val KEY_PLAYING_ITEM = "playing_item"
       private const val KEY_VOLUME_BOOST = "volume_boost"
+
+      // not upstream's "rewind_on_pause" keys: a backup restored from upstream Lissen keeps its own
+      private const val KEY_REWIND_ON_PAUSE_SECONDS = "lisio_rewind_on_pause_seconds"
+      private const val MAX_REWIND_ON_PAUSE_SECONDS = 60
       private const val KEY_PREFERRED_PLAYBACK_SPEED = "preferred_playback_speed"
       private const val KEY_PREFERRED_SEEK_TIME = "preferred_seek_time"
       private const val KEY_SOFTWARE_CODECS = "software_codecs"

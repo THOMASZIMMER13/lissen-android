@@ -67,6 +67,8 @@ class ConditionalCacheIntegrationTest {
     server.start()
 
     every { hostProvider.provideHost() } returns Host.external(server.url("/").toString())
+    // no backup address unless a test says otherwise
+    io.mockk.coEvery { hostProvider.failover() } returns null
     every { session.getAccessToken() } returns "token"
     every { connection.getSslBypass() } returns false
     every { connection.getClientCertAlias() } returns null

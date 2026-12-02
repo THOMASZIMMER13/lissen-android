@@ -40,7 +40,10 @@ class EqualizerSettingsComposableTest {
 
   private val capabilities = EqualizerCapabilities(bands = bands, minDb = -6, maxDb = 6)
 
-  private fun bandDescription(freq: String): String = context.getString(R.string.a11y_equalizer_band, freq)
+  private fun bandDescription(hz: Int): String =
+    context.getString(R.string.a11y_equalizer_band_named, context.getString(equalizerRangeLabel(hz)), hz)
+
+  private fun gainState(gain: String): String = context.getString(R.string.a11y_equalizer_gain, gain)
 
   private fun restoreDescription(): String = context.getString(R.string.a11y_equalizer_restore)
 
@@ -64,13 +67,13 @@ class EqualizerSettingsComposableTest {
       )
     }
 
-    val band = composeRule.onNodeWithContentDescription(bandDescription("60"))
+    val band = composeRule.onNodeWithContentDescription(bandDescription(60))
 
     band.performTouchInput { swipe(start = center, end = center.copy(y = top)) }
-    band.assert(stateDescriptionMatcher("+6 dB"))
+    band.assert(stateDescriptionMatcher(gainState("+6")))
 
     band.performTouchInput { swipe(start = center, end = center.copy(y = bottom)) }
-    band.assert(stateDescriptionMatcher("−6 dB"))
+    band.assert(stateDescriptionMatcher(gainState("−6")))
   }
 
   @Test
@@ -88,13 +91,13 @@ class EqualizerSettingsComposableTest {
       )
     }
 
-    composeRule.onNodeWithContentDescription(bandDescription("60")).assert(stateDescriptionMatcher("+2 dB"))
+    composeRule.onNodeWithContentDescription(bandDescription(60)).assert(stateDescriptionMatcher(gainState("+2")))
 
     composeRule.onNodeWithContentDescription(restoreDescription()).performClick()
 
-    composeRule.onNodeWithContentDescription(bandDescription("60")).assert(stateDescriptionMatcher("0 dB"))
-    composeRule.onNodeWithContentDescription(bandDescription("230")).assert(stateDescriptionMatcher("0 dB"))
-    composeRule.onNodeWithContentDescription(bandDescription("14k")).assert(stateDescriptionMatcher("0 dB"))
+    composeRule.onNodeWithContentDescription(bandDescription(60)).assert(stateDescriptionMatcher(gainState("0")))
+    composeRule.onNodeWithContentDescription(bandDescription(230)).assert(stateDescriptionMatcher(gainState("0")))
+    composeRule.onNodeWithContentDescription(bandDescription(14000)).assert(stateDescriptionMatcher(gainState("0")))
   }
 
   @Test
@@ -115,13 +118,13 @@ class EqualizerSettingsComposableTest {
       )
     }
 
-    val band = composeRule.onNodeWithContentDescription(bandDescription("3.6k"))
+    val band = composeRule.onNodeWithContentDescription(bandDescription(3600))
 
     band.performSemanticsAction(SemanticsActions.SetProgress) { it(3f) }
-    band.assert(stateDescriptionMatcher("+3 dB"))
+    band.assert(stateDescriptionMatcher(gainState("+3")))
 
     band.performSemanticsAction(SemanticsActions.SetProgress) { it(-42f) }
-    band.assert(stateDescriptionMatcher("−6 dB"))
+    band.assert(stateDescriptionMatcher(gainState("−6")))
   }
 
   @Test

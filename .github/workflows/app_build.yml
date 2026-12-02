@@ -14,6 +14,8 @@ on:
 
 jobs:
   build:
+    # Needs the upstream self-hosted runner; forks build with fork_apk.yml instead.
+    if: github.repository == 'GrakovNe/lissen-android'
     runs-on: self-hosted
     #runs-on: ubuntu-latest
 

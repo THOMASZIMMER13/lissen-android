@@ -16,6 +16,7 @@ import org.grakovne.lissen.common.EpisodeOrderingConfiguration
 import org.grakovne.lissen.common.EpisodeOrderingOption
 import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.common.LibraryOrderingDirection
+import org.grakovne.lissen.common.NetworkService
 import org.grakovne.lissen.content.cache.persistent.LocalCacheRepository
 import org.grakovne.lissen.content.cache.temporary.CachedBookmarkProvider
 import org.grakovne.lissen.content.cache.temporary.CachedCoverProvider
@@ -23,6 +24,7 @@ import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.BookFile
 import org.grakovne.lissen.domain.Bookmark
 import org.grakovne.lissen.domain.BookmarkSyncState
+import org.grakovne.lissen.domain.CoverSize
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.Library
 import org.grakovne.lissen.domain.LibraryEntry
@@ -50,6 +52,7 @@ class LissenMediaProviderTest {
   private val cachedBookmarkProvider = mockk<CachedBookmarkProvider>(relaxed = true)
   private val conditionalCache = mockk<ConditionalCache>(relaxed = true)
   private val mediaChannel = mockk<MediaChannel>(relaxed = true)
+  private val networkService = mockk<NetworkService>(relaxed = true)
 
   private lateinit var provider: LissenMediaProvider
 
@@ -57,6 +60,8 @@ class LissenMediaProviderTest {
   fun setup() {
     every { channelProvider.provideMediaChannel() } returns mediaChannel
     every { channelProvider.provideMediaChannel(any()) } returns mediaChannel
+    // Online by default, so fetchBook reaches the server unless force-cache is enabled.
+    every { networkService.isNetworkAvailable() } returns true
     provider =
       LissenMediaProvider(
         preferences,
@@ -65,6 +70,8 @@ class LissenMediaProviderTest {
         cachedCoverProvider,
         cachedBookmarkProvider,
         conditionalCache,
+        networkService,
+        io.mockk.mockk(relaxed = true),
       )
   }
 
@@ -235,9 +242,9 @@ class LissenMediaProviderTest {
         every { preferences.isForceCache() } returns false
         every { preferences.getEpisodeOrdering("book-1") } returns null
         coEvery { mediaChannel.fetchBook("book-1") } returns OperationResult.Success(item)
-        // 5s into c1 in canonical coordinates, newer than the channel's
+        // 5s into c1 in canonical coordinates, newer than the channel's and not synced yet
         coEvery { localCacheRepository.fetchPlayingItemProgress("book-1") } returns
-          MediaProgress(currentTime = 15.0, isFinished = false, lastUpdate = 2L)
+          MediaProgress(currentTime = 15.0, isFinished = false, lastUpdate = 2L, pendingSync = true)
 
         val result = provider.fetchBook("book-1") as OperationResult.Success
 
@@ -306,6 +313,23 @@ class LissenMediaProviderTest {
 
         assertInstanceOf(OperationResult.Success::class.java, result)
         assertEquals("book-1", (result as OperationResult.Success).data.id)
+      }
+
+    @Test
+    fun `a server that does not answer opens the downloaded copy after 8 seconds`() =
+      kotlinx.coroutines.test.runTest {
+        val item = detailedItem("book-1")
+        every { preferences.isForceCache() } returns false
+        coEvery { mediaChannel.fetchBook("book-1") } coAnswers {
+          kotlinx.coroutines.delay(60_000)
+          OperationResult.Success(item)
+        }
+        coEvery { localCacheRepository.fetchBook("book-1") } returns item
+
+        val result = provider.fetchBook("book-1")
+
+        assertInstanceOf(OperationResult.Success::class.java, result)
+        assertEquals(8_000L, testScheduler.currentTime)
       }
 
     @Test
@@ -547,7 +571,7 @@ class LissenMediaProviderTest {
         provider.fetchBookCover("book-1")
 
         verify { localCacheRepository.fetchBookCover("book-1") }
-        coVerify(exactly = 0) { cachedCoverProvider.provideCover(any(), any()) }
+        coVerify(exactly = 0) { cachedCoverProvider.provideCover(any(), any(), any()) }
       }
 
     @Test
@@ -555,12 +579,12 @@ class LissenMediaProviderTest {
       runBlocking {
         every { preferences.isForceCache() } returns false
         coEvery {
-          cachedCoverProvider.provideCover(mediaChannel, "book-1")
+          cachedCoverProvider.provideCover(mediaChannel, "book-1", CoverSize.LARGE)
         } returns OperationResult.Success(File("cover.jpg"))
 
         provider.fetchBookCover("book-1")
 
-        coVerify { cachedCoverProvider.provideCover(mediaChannel, "book-1") }
+        coVerify { cachedCoverProvider.provideCover(mediaChannel, "book-1", CoverSize.LARGE) }
       }
 
     @Test
@@ -691,6 +715,30 @@ class LissenMediaProviderTest {
         assertEquals("book-1", session.itemId)
         assertEquals(PlaybackSessionSource.LOCAL, session.sessionSource)
       }
+
+    @Test
+    fun `an expired session is reported, not hidden behind a local session`() =
+      runBlocking {
+        coEvery {
+          mediaChannel.startPlayback(any(), any(), any(), any())
+        } returns OperationResult.Error(OperationError.Unauthorized)
+
+        val result = provider.startPlayback("book-1", "ep-1", listOf("audio/mp3"), "device-1")
+
+        assertEquals(OperationError.Unauthorized, (result as OperationResult.Error).code)
+      }
+
+    @Test
+    fun `a server error is reported, not hidden behind a local session`() =
+      runBlocking {
+        coEvery {
+          mediaChannel.startPlayback(any(), any(), any(), any())
+        } returns OperationResult.Error(OperationError.InternalError)
+
+        val result = provider.startPlayback("book-1", "ep-1", listOf("audio/mp3"), "device-1")
+
+        assertEquals(OperationError.InternalError, (result as OperationResult.Error).code)
+      }
   }
 
   @Nested
@@ -727,6 +775,94 @@ class LissenMediaProviderTest {
         coVerify { localCacheRepository.syncProgress(item, progress) }
       }
 
+    @Test
+    fun `an acknowledged sync clears the pending flag of that exact write`() =
+      runBlocking {
+        val item = detailedItem("book-1")
+        val progress = PlaybackProgress(currentChapterTime = 10.0, currentTotalTime = 100.0)
+        coEvery { localCacheRepository.syncProgress(item, progress) } returns 777L
+        coEvery { mediaChannel.syncProgress("session-1", progress, 42.0) } returns OperationResult.Success(Unit)
+
+        provider.syncProgress("session-1", item, progress, 42.0)
+
+        coVerify { localCacheRepository.markProgressSynced("book-1", 777L) }
+      }
+
+    @Test
+    fun `a failed sync leaves the local write pending`() =
+      runBlocking {
+        val item = detailedItem("book-1")
+        val progress = PlaybackProgress(currentChapterTime = 10.0, currentTotalTime = 100.0)
+        coEvery { localCacheRepository.syncProgress(item, progress) } returns 777L
+        coEvery { mediaChannel.syncProgress("session-1", progress, 42.0) } returns
+          OperationResult.Error(OperationError.NetworkError)
+
+        provider.syncProgress("session-1", item, progress, 42.0)
+
+        coVerify(exactly = 0) { localCacheRepository.markProgressSynced(any(), any()) }
+      }
+  }
+
+  @Nested
+  inner class PushPendingProgress {
+    private val twoChapters =
+      detailedItem(chapters = listOf(chapter("c0", 0, 10.0), chapter("c1", 1, 10.0)))
+        .copy(libraryType = LibraryType.LIBRARY)
+
+    @BeforeEach
+    fun noCachedCopy() {
+      coEvery { localCacheRepository.fetchBook("book-1") } returns null
+    }
+
+    @Test
+    fun `a newer server position is kept instead of pushing the local one`() =
+      runBlocking {
+        val server = MediaProgress(currentTime = 18.0, isFinished = false, lastUpdate = 2_000L)
+        val local = MediaProgress(currentTime = 15.0, isFinished = false, lastUpdate = 1_000L, pendingSync = true)
+        coEvery { mediaChannel.fetchBook("book-1") } returns OperationResult.Success(twoChapters.copy(progress = server))
+
+        val outcome = provider.pushPendingProgress("book-1", local, "device", listOf("audio/mpeg"))
+
+        assertEquals(PendingPushOutcome.SERVER_KEPT, outcome)
+        coVerify { localCacheRepository.acceptServerProgress("book-1", server) }
+        coVerify(exactly = 0) { mediaChannel.startPlayback(any(), any(), any(), any()) }
+      }
+
+    @Test
+    fun `a local position is replayed on its chapter and marked synced`() =
+      runBlocking {
+        val server = MediaProgress(currentTime = 2.0, isFinished = false, lastUpdate = 1_000L)
+        val local = MediaProgress(currentTime = 15.0, isFinished = false, lastUpdate = 2_000L, pendingSync = true)
+        coEvery { mediaChannel.fetchBook("book-1") } returns OperationResult.Success(twoChapters.copy(progress = server))
+        coEvery { mediaChannel.startPlayback("book-1", "c1", any(), "device") } returns
+          OperationResult.Success(PlaybackSession(sessionId = "s1", itemId = "book-1", sessionSource = PlaybackSessionSource.REMOTE))
+        coEvery { mediaChannel.syncProgress(any(), any(), any()) } returns OperationResult.Success(Unit)
+
+        val outcome = provider.pushPendingProgress("book-1", local, "device", listOf("audio/mpeg"))
+
+        assertEquals(PendingPushOutcome.PUSHED, outcome)
+        coVerify {
+          mediaChannel.syncProgress("s1", PlaybackProgress(currentChapterTime = 5.0, currentTotalTime = 15.0), 0.0)
+        }
+        coVerify { localCacheRepository.markProgressSynced("book-1", 2_000L) }
+      }
+
+    @Test
+    fun `an unreachable server leaves the position pending`() =
+      runBlocking {
+        val local = MediaProgress(currentTime = 15.0, isFinished = false, lastUpdate = 2_000L, pendingSync = true)
+        coEvery { mediaChannel.fetchBook("book-1") } returns OperationResult.Error(OperationError.NetworkError)
+
+        val outcome = provider.pushPendingProgress("book-1", local, "device", listOf("audio/mpeg"))
+
+        assertEquals(PendingPushOutcome.FAILED, outcome)
+        coVerify(exactly = 0) { localCacheRepository.markProgressSynced(any(), any()) }
+        coVerify(exactly = 0) { localCacheRepository.acceptServerProgress(any(), any()) }
+      }
+  }
+
+  @Nested
+  inner class SyncProgressWithoutForceCache {
     @Test
     fun `syncs local cache when force cache disabled`() =
       runBlocking {

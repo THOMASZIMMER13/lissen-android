@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class FileLoggingTree(
   private val logFile: File,
@@ -43,16 +44,46 @@ class FileLoggingTree(
     message: String,
     t: Throwable?,
   ) {
-    val line = buildLogLine(priority, tag, message, t)
-    executor.execute {
-      try {
-        writer.write(line)
-        writer.flush()
-        if (logFile.length() > trimThresholdBytes) {
-          trimFile(logFile, maxSizeBytes)
-        }
-      } catch (_: IOException) {
+    // the file can be read on screen, exported and shared: no server address and no token in
+    // it, whatever the message says
+    val line = redactSecrets(redactUrls(buildLogLine(priority, tag, message, t)))
+    executor.execute { write(line) }
+  }
+
+  /**
+   * A crash, written before the app closes: the write is waited for (a little), where an
+   * ordinary line is written in the background and would be lost with the process.
+   */
+  fun logCrashNow(
+    thread: Thread,
+    error: Throwable,
+  ) {
+    val line =
+      redactSecrets(
+        redactUrls(buildLogLine(Log.ERROR, CRASH_TAG, "Crash in thread ${thread.name}", error)),
+      )
+    runCatching { executor.submit { write(line) }.get(CRASH_WRITE_TIMEOUT_MS, TimeUnit.MILLISECONDS) }
+  }
+
+  /** Empties the log ("Clear the log"); what is logged next starts a new one. */
+  fun clear() {
+    runCatching {
+      executor
+        .submit {
+          writer.flush()
+          RandomAccessFile(logFile, "rw").use { it.setLength(0) }
+        }.get(CRASH_WRITE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+    }
+  }
+
+  private fun write(line: String) {
+    try {
+      writer.write(line)
+      writer.flush()
+      if (logFile.length() > trimThresholdBytes) {
+        trimFile(logFile, maxSizeBytes)
       }
+    } catch (_: IOException) {
     }
   }
 
@@ -70,6 +101,8 @@ class FileLoggingTree(
 
   private companion object {
     const val BUFFER_SIZE = 8 * 1024
+    const val CRASH_TAG = "Crash"
+    const val CRASH_WRITE_TIMEOUT_MS = 2_000L
     val TIMESTAMP_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS")
   }
 }

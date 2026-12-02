@@ -1,6 +1,7 @@
 package org.grakovne.lissen.channel.common
 
 import android.content.Context
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -14,12 +15,17 @@ import org.grakovne.lissen.persistence.preferences.SessionPreferences
 import timber.log.Timber
 import java.util.concurrent.TimeUnit
 
+/**
+ * [targetHost] is the server being signed in to, when it may not be saved yet: with the SSL
+ * bypass on, it joins the hosts the bypass applies to (see [sslBypassHosts]).
+ */
 fun createOkHttpClient(
   requestHeaders: List<ServerRequestHeader>?,
   session: SessionPreferences,
   connection: ConnectionPreferences,
   context: Context,
   interceptors: List<Interceptor> = emptyList(),
+  targetHost: String? = null,
 ): OkHttpClient {
   val clientCertAlias = connection.getClientCertAlias()
 
@@ -27,8 +33,19 @@ fun createOkHttpClient(
 
   builder =
     when (connection.getSslBypass()) {
-      true -> builder.withSslBypass(context, clientCertAlias)
-      false -> builder.withTrustedCertificates(context, clientCertAlias)
+      true -> {
+        val trustedHosts =
+          sslBypassHosts(
+            sessionHost = session.getHost(),
+            localRoutes = connection.getLocalUrls().map { it.route },
+            targetHost = targetHost,
+          )
+        builder.withSslBypass(context, clientCertAlias, trustedHosts)
+      }
+
+      false -> {
+        builder.withTrustedCertificates(context, clientCertAlias)
+      }
     }
 
   return builder
@@ -40,6 +57,23 @@ fun createOkHttpClient(
     .writeTimeout(120, TimeUnit.SECONDS)
     .build()
 }
+
+/**
+ * The hosts the SSL bypass may apply to: the saved server, its local (Wi-Fi) addresses and the
+ * server being signed in to, lowercased, as OkHttp reports them. Anything unparsable is left
+ * out, so it keeps the normal validation.
+ */
+internal fun sslBypassHosts(
+  sessionHost: String?,
+  localRoutes: List<String>,
+  targetHost: String?,
+): Set<String> =
+  (listOfNotNull(sessionHost, targetHost) + localRoutes)
+    .map { it.trim() }
+    .filter { it.isNotEmpty() }
+    // an address typed without a scheme is still the user's server
+    .mapNotNull { (it.toHttpUrlOrNull() ?: "https://$it".toHttpUrlOrNull())?.host?.lowercase() }
+    .toSet()
 
 private fun loggingInterceptor() =
   HttpLoggingInterceptor().apply {

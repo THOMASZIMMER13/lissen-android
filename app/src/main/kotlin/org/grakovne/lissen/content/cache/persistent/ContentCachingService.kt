@@ -4,7 +4,9 @@ import android.app.ForegroundServiceStartNotAllowedException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.PowerManager
 import androidx.core.app.ServiceCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
@@ -15,6 +17,8 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import org.grakovne.lissen.R
+import org.grakovne.lissen.common.announcement.AnnouncementBus
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.content.cache.persistent.ContentCachingNotificationService.Companion.NOTIFICATION_ID
 import org.grakovne.lissen.domain.CacheStatus
@@ -41,8 +45,16 @@ class ContentCachingService : LifecycleService() {
   @Inject
   lateinit var registry: CachingSessionRegistry
 
+  @Inject
+  lateinit var announcements: AnnouncementBus
+
   @Volatile
   private var stopping = false
+
+  // Keep the CPU and Wi-Fi radio awake while downloading so caching does not
+  // stall when the screen is locked or the app is sent to the background.
+  private var wakeLock: PowerManager.WakeLock? = null
+  private var wifiLock: WifiManager.WifiLock? = null
 
   override fun onStartCommand(
     intent: Intent?,
@@ -50,6 +62,13 @@ class ContentCachingService : LifecycleService() {
     startId: Int,
   ): Int {
     val action = intent?.action ?: return START_NOT_STICKY
+
+    // the notification's Cancel button: handled before any foreground promotion
+    if (action == CANCEL_ALL_ACTION) {
+      super.onStartCommand(intent, flags, startId)
+      cancelAllByUser()
+      return START_NOT_STICKY
+    }
 
     stopping = false
 
@@ -71,6 +90,61 @@ class ContentCachingService : LifecycleService() {
         notification,
         ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
       )
+      acquireLocks()
+    }
+  }
+
+  private fun acquireLocks() {
+    // Taken again for every new task: the lock is not reference counted, so this only restarts
+    // the 2-hour safety net, and a long queue no longer loses the CPU after 2 hours.
+    val lock =
+      wakeLock
+        ?: (getSystemService(Context.POWER_SERVICE) as PowerManager)
+          .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "lissen:caching")
+          .apply { setReferenceCounted(false) }
+          .also { wakeLock = it }
+    lock.acquire(WAKE_LOCK_TIMEOUT_MS)
+
+    // Up to Android 13 a high-performance lock keeps Wi-Fi awake with the screen off. From
+    // Android 14 that mode does nothing: the low-latency lock is the only one left, and it only
+    // applies while the app is in the foreground with the screen on. With the screen off,
+    // downloads then rely on the dataSync foreground service and the wake lock above.
+    if (wifiLock?.isHeld != true) {
+      wifiLock =
+        (applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager)
+          .createWifiLock(wifiLockMode(Build.VERSION.SDK_INT), "lissen:caching")
+          .apply { setReferenceCounted(false) }
+      wifiLock?.acquire()
+    }
+  }
+
+  private fun releaseLocks() {
+    wakeLock?.takeIf { it.isHeld }?.release()
+    wakeLock = null
+    wifiLock?.takeIf { it.isHeld }?.release()
+    wifiLock = null
+  }
+
+  /**
+   * The listener cancelled every download from the notification. Each item goes back to Idle
+   * (the same convention as the player's Stop: a cancellation is not announced as a failure),
+   * one announcement says so, and the service stops with its notification.
+   */
+  private fun cancelAllByUser() {
+    stopping = true
+
+    lifecycleScope.launch {
+      val cancelled = registry.cancelAll()
+      cancelled.forEach { cacheProgressBus.emit(it, CacheState(CacheStatus.Idle)) }
+
+      if (cancelled.isNotEmpty()) {
+        announcements.announce(R.string.announcement_downloads_cancelled)
+      }
+
+      stopForeground(STOP_FOREGROUND_REMOVE)
+      notificationService.cancel()
+      releaseLocks()
+      stopSelf()
     }
   }
 
@@ -179,6 +253,7 @@ class ContentCachingService : LifecycleService() {
       Timber.w("Caching service destroyed with unfinished sessions: $leftovers")
     }
 
+    releaseLocks()
     super.onDestroy()
   }
 
@@ -190,11 +265,23 @@ class ContentCachingService : LifecycleService() {
       }
 
       false -> {
+        // read before the registry is drained: what this session actually finished
+        val completed =
+          registry
+            .notificationItems()
+            .filter { (_, state) -> state.status == CacheStatus.Completed }
+            .map { (item, _) -> item.title }
+
         stopForeground(STOP_FOREGROUND_REMOVE)
-        notificationService.cancel()
+
+        when (completed.isEmpty()) {
+          true -> notificationService.cancel()
+          false -> notificationService.updateCompletedNotification(completed)
+        }
       }
     }
 
+    releaseLocks()
     stopSelf()
     Timber.d("All tasks finished, stopping foreground service")
   }
@@ -202,7 +289,12 @@ class ContentCachingService : LifecycleService() {
   companion object {
     const val CACHE_ITEM_ACTION = "org.grakovne.lissen.CACHE_ITEM_ACTION"
 
+    const val CANCEL_ALL_ACTION = "org.grakovne.lissen.CANCEL_ALL_CACHING_ACTION"
+
     const val CACHING_TASK_EXTRA = "CACHING_TASK_EXTRA"
+
+    // Safety net so a stuck download can never hold the CPU awake forever.
+    private const val WAKE_LOCK_TIMEOUT_MS = 2 * 60 * 60 * 1000L
 
     fun requestStart(
       context: Context,
@@ -236,6 +328,14 @@ class ContentCachingService : LifecycleService() {
       Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && ex is ForegroundServiceStartNotAllowedException
   }
 }
+
+/** The Wi-Fi lock mode that still has an effect on [sdkInt] (see acquireLocks). */
+@Suppress("DEPRECATION")
+internal fun wifiLockMode(sdkInt: Int): Int =
+  when (sdkInt >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+    true -> WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+    false -> WifiManager.WIFI_MODE_FULL_HIGH_PERF
+  }
 
 @Suppress("DEPRECATION")
 private inline fun <reified T : Serializable> Intent.getSerializableExtraCompat(key: String): T? =

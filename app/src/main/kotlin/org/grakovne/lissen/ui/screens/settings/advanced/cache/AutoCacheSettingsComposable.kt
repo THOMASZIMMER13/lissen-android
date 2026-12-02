@@ -21,7 +21,6 @@ import androidx.compose.material3.MaterialTheme.typography
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,9 +32,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.grakovne.lissen.R
 import org.grakovne.lissen.common.withHaptic
 import org.grakovne.lissen.domain.AllItemsDownloadOption
@@ -48,6 +51,7 @@ import org.grakovne.lissen.ui.components.LissenModalBottomSheet
 import org.grakovne.lissen.ui.components.slider.CommonSlider
 import org.grakovne.lissen.ui.screens.common.makeText
 import org.grakovne.lissen.ui.screens.settings.composable.CommonSettingsItem
+import org.grakovne.lissen.ui.screens.settings.composable.settingsItem
 import org.grakovne.lissen.viewmodel.SettingsViewModel
 import kotlin.math.roundToInt
 
@@ -61,16 +65,16 @@ private val sliderLabeledIndexes = listOf(OFF_VALUE, 1) + (5..MAX_VALUE step 5)
 fun AutoCacheSettingsComposable(viewModel: SettingsViewModel) {
   val context = LocalContext.current
   var autoCacheExpanded by remember { mutableStateOf(false) }
-  val preferredDownloadOption by viewModel.preferredAutoDownloadOption.collectAsState()
+  val preferredDownloadOption by viewModel.preferredAutoDownloadOption.collectAsStateWithLifecycle()
 
-  val preferredLibrary by viewModel.preferredLibrary.collectAsState()
+  val preferredLibrary by viewModel.preferredLibrary.collectAsStateWithLifecycle()
   val libraryType = preferredLibrary?.type ?: LibraryType.LIBRARY
 
   Row(
     modifier =
       Modifier
         .fillMaxWidth()
-        .clickable { autoCacheExpanded = true }
+        .settingsItem(onClickLabel = stringResource(R.string.a11y_action_change)) { autoCacheExpanded = true }
         .padding(horizontal = 24.dp, vertical = 12.dp),
   ) {
     Column(
@@ -157,8 +161,9 @@ private fun AutoCacheOptionsSheet(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
+          val offLabel = stringResource(R.string.a11y_off)
           presetButtons.forEach { preset ->
-            val selected =
+            val selectedPreset =
               when (preset) {
                 null -> value <= OFF_VALUE
                 else -> value == preset
@@ -171,14 +176,21 @@ private fun AutoCacheOptionsSheet(
                   onOptionSelected(value.toDownloadOption())
                 }
               },
-              modifier = Modifier.size(56.dp),
+              modifier =
+                Modifier
+                  .size(56.dp)
+                  // Announce the selected preset; label the icon-only "off" button (else it is silent).
+                  .semantics {
+                    selected = selectedPreset
+                    if (preset == null) contentDescription = offLabel
+                  },
               shape = CircleShape,
               colors =
                 ButtonDefaults.filledTonalButtonColors(
                   containerColor =
-                    if (selected) colorScheme.primary else colorScheme.surfaceContainer,
+                    if (selectedPreset) colorScheme.primary else colorScheme.surfaceContainer,
                   contentColor =
-                    if (selected) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
+                    if (selectedPreset) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
                 ),
               contentPadding = PaddingValues(0.dp),
             ) {
@@ -195,7 +207,7 @@ private fun AutoCacheOptionsSheet(
                 Text(
                   text = "$preset",
                   style =
-                    if (selected) {
+                    if (selectedPreset) {
                       typography.labelMedium.copy(fontWeight = FontWeight.Bold)
                     } else {
                       typography.labelMedium

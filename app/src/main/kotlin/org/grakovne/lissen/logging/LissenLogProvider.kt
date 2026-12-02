@@ -34,6 +34,35 @@ class LissenLogProvider
       preferences.saveActivityLoggingEnabled(false)
     }
 
+    /**
+     * The last lines of the log, the most recent first (at most [maxLines], read from the end
+     * of the file only): what "View the log" shows.
+     */
+    fun recentLines(maxLines: Int = RECENT_LINES): List<String> {
+      val logFile = profileLogFile()
+      if (logFile.exists().not() || logFile.length() == 0L) return emptyList()
+
+      val text =
+        java.io.RandomAccessFile(logFile, "r").use { file ->
+          val start = (file.length() - RECENT_BYTES).coerceAtLeast(0)
+          file.seek(start)
+          val bytes = ByteArray((file.length() - start).toInt())
+          file.readFully(bytes)
+          String(bytes, Charsets.UTF_8).let { if (start > 0) it.substringAfter('\n') else it }
+        }
+
+      return lastLogEntries(text, maxLines)
+    }
+
+    /** "Clear the log": empties it (through the logging tree when it is writing). */
+    fun clearLog() {
+      if (preferences.isActivityLoggingEnabled()) {
+        tree.clear()
+      } else {
+        profileLogFile().takeIf { it.exists() }?.writeText("")
+      }
+    }
+
     fun archiveLogFile(): File? {
       val logFile = profileLogFile()
       if (!logFile.exists() || logFile.length() == 0L) return null
@@ -55,7 +84,9 @@ class LissenLogProvider
     }
 
     companion object {
-      private const val FILE_LOG_NAME = "lissen_log.txt"
-      private const val FILE_LOG_ARCHIVE_NAME = "lissen_logs.zip"
+      private const val RECENT_LINES = 300
+      private const val RECENT_BYTES = 256L * 1024
+      private const val FILE_LOG_NAME = "lisio_log.txt"
+      private const val FILE_LOG_ARCHIVE_NAME = "lisio_logs.zip"
     }
   }

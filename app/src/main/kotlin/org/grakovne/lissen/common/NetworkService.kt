@@ -77,7 +77,7 @@ class NetworkService
       val ssid = wifiInfo.ssid
 
       if (ssid == "<unknown ssid>") {
-        Timber.d("Using cached value $cachedSsid because the actual SSID cannot be checked")
+        Timber.d("Using the cached SSID because the actual one cannot be checked")
         return cachedSsid
       }
 

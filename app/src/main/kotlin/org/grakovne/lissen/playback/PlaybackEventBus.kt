@@ -37,6 +37,9 @@ sealed class PlaybackEvent {
 
   data object TimerCancelled : PlaybackEvent()
 
+  /** A chapter-end timer stopped counting because playback paused (a duration timer never does). */
+  data object TimerPaused : PlaybackEvent()
+
   data class TimerTick(
     val remainingSeconds: Long,
   ) : PlaybackEvent()

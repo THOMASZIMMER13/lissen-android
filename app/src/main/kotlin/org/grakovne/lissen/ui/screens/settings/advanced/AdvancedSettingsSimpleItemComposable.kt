@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.grakovne.lissen.ui.screens.settings.composable.settingsItem
 
 @Composable
 fun AdvancedSettingsSimpleItemComposable(
@@ -26,7 +27,7 @@ fun AdvancedSettingsSimpleItemComposable(
     modifier =
       Modifier
         .fillMaxWidth()
-        .let { if (enabled) it.clickable { onclick() } else it }
+        .settingsItem(onClickLabel = null, enabled = enabled) { onclick() }
         .padding(start = 24.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {

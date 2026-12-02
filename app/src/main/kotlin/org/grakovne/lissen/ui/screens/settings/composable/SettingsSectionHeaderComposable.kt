@@ -7,6 +7,9 @@ import androidx.compose.material3.MaterialTheme.typography
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -22,6 +25,12 @@ fun SettingsSectionHeaderComposable(
     modifier =
       Modifier
         .fillMaxWidth()
-        .padding(start = 24.dp, end = 24.dp, top = topPadding, bottom = 4.dp),
+        .padding(start = 24.dp, end = 24.dp, top = topPadding, bottom = 4.dp)
+        // Expose as a heading (TalkBack can jump between settings sections) and read the
+        // normal-case title rather than spelling out the all-caps display text.
+        .semantics {
+          heading()
+          contentDescription = title
+        },
   )
 }

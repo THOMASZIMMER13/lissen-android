@@ -23,8 +23,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -33,6 +35,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.grakovne.lissen.R
 import org.grakovne.lissen.common.restartApplication
 import org.grakovne.lissen.common.shareFile
@@ -52,9 +55,13 @@ fun AdvancedSettingsComposable(
   val cachingModelView: CachingModelView = hiltViewModel()
   val viewModel: SettingsViewModel = hiltViewModel()
 
-  val crashReporting by viewModel.crashReporting.collectAsState()
-  val activityLoggingEnabled by viewModel.activityLoggingEnabled.collectAsState()
+  val activityLoggingEnabled by viewModel.activityLoggingEnabled.collectAsStateWithLifecycle()
   val activityLoggingEnabledOnStart = viewModel.activityLoggingEnabledOnStart
+  var logViewerOpen by remember { mutableStateOf(false) }
+
+  if (logViewerOpen) {
+    LogViewerDialog(onDismissRequest = { logViewerOpen = false })
+  }
 
   val context = LocalContext.current
 
@@ -87,12 +94,6 @@ fun AdvancedSettingsComposable(
           horizontalAlignment = Alignment.CenterHorizontally,
         ) {
           SettingsToggleItem(
-            title = stringResource(R.string.settings_screen_crash_report_title),
-            description = stringResource(R.string.settings_screen_crash_report_description),
-            initialState = crashReporting,
-          ) { viewModel.preferCrashReporting(it) }
-
-          SettingsToggleItem(
             title = stringResource(R.string.settings_screen_activity_logging_title),
             description = stringResource(R.string.settings_screen_activity_logging_description),
             initialState = activityLoggingEnabled,
@@ -103,6 +104,14 @@ fun AdvancedSettingsComposable(
             description = stringResource(R.string.export_logs_description),
             enabled = activityLoggingEnabledOnStart,
             onclick = { shareLogs(context, viewModel) },
+          )
+
+          // the log read in the app, without a computer
+          AdvancedSettingsSimpleItemComposable(
+            title = stringResource(R.string.log_viewer_title),
+            description = stringResource(R.string.log_viewer_description),
+            enabled = activityLoggingEnabledOnStart,
+            onclick = { logViewerOpen = true },
           )
 
           AdvancedSettingsNavigationItemComposable(

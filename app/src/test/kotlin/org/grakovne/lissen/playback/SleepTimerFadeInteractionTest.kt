@@ -188,6 +188,38 @@ class SleepTimerFadeInteractionTest {
       assertEquals(1f, playerVolume)
     }
 
+  @Test
+  fun `chapter-end timer paused during the fade - volume back at once, full fade again after resuming`() =
+    interactionTest { bus ->
+      bus.emit(PlaybackEvent.TimerTick(30L))
+      advanceTimeBy(10_000L)
+      runCurrent()
+      assertTrue(playerVolume < 1f, "expected the fade to be in progress, got $playerVolume")
+
+      // the chapter-end countdown stops with playback: PlaybackTimer emits TimerPaused
+      bus.emit(PlaybackEvent.TimerPaused)
+      runCurrent()
+      assertEquals(1f, playerVolume, "the volume must not stay half-faded while the countdown is frozen")
+
+      // however long the pause, the dropped ramp writes nothing
+      advanceTimeBy(60_000L)
+      runCurrent()
+      assertEquals(1f, playerVolume)
+
+      // resumed with 20 s left: a full fade over those 20 s, not silence
+      bus.emit(PlaybackEvent.TimerTick(20L))
+      advanceTimeBy(1_000L)
+      runCurrent()
+      assertTrue(playerVolume in 0.9f..0.99f, "expected a fresh fade from the full volume, got $playerVolume")
+
+      for (second in 19L downTo 1L) {
+        bus.emit(PlaybackEvent.TimerTick(second))
+        advanceTimeBy(1_000L)
+        runCurrent()
+      }
+      assertEquals(0f, playerVolume)
+    }
+
   private fun interactionTest(test: suspend TestScope.(PlaybackEventBus) -> Unit) =
     runTest {
       Dispatchers.setMain(StandardTestDispatcher(testScheduler))

@@ -340,6 +340,29 @@ class LocalCacheStorageMigrationTest {
     assertEquals(listOf("fa1" to 0, "fa2" to 1, "fb1" to 0, "fb2" to 1), files)
   }
 
+  @Test
+  fun migrate22To23_keepsProgressAndMarksItSynced() {
+    helper.createDatabase(TEST_DB, 22).use { db ->
+      db.execSQL(
+        """
+        INSERT INTO media_progress (bookId, currentTime, isFinished, lastUpdate)
+        VALUES ('book-1', 125.5, 0, 1000)
+        """.trimIndent(),
+      )
+    }
+
+    val db = helper.runMigrationsAndValidate(TEST_DB, 23, true, MIGRATION_22_23)
+
+    db.query("SELECT bookId, currentTime, lastUpdate, pendingSync FROM media_progress").use { cursor ->
+      assertEquals(true, cursor.moveToFirst())
+      assertEquals("book-1", cursor.getString(0))
+      assertEquals(125.5, cursor.getDouble(1), 0.0)
+      assertEquals(1000L, cursor.getLong(2))
+      // existing rows are considered acknowledged by the server
+      assertEquals(0, cursor.getInt(3))
+    }
+  }
+
   companion object {
     private const val TEST_DB = "local-cache-migration-test"
   }

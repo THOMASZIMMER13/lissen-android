@@ -21,7 +21,12 @@ class SettingsBackupManager
     private val connection: ConnectionPreferences,
     private val diagnostics: DiagnosticsPreferences,
   ) {
-    fun exportSettings(): SettingsBackup {
+    /**
+     * The backup is a plain JSON file: custom headers, which may hold credentials, are only in it
+     * when the user asks for them ([includeCustomHeaders]). Left out, an import keeps the ones
+     * already on the device.
+     */
+    fun exportSettings(includeCustomHeaders: Boolean = false): SettingsBackup {
       val timerDto = playback.getDefaultTimerOption()?.toDto()
 
       return SettingsBackup(
@@ -44,17 +49,21 @@ class SettingsBackupManager
         defaultSleepTimerType = timerDto?.type,
         defaultSleepTimerMinutes = timerDto?.minutes,
         sleepTimerSettings = playback.getSleepTimerSettings(),
-        crashReportingEnabled = diagnostics.getAcraEnabled(),
         activityLoggingEnabled = diagnostics.isActivityLoggingEnabled(),
         forceCacheEnabled = library.isForceCache(),
         bypassSsl = connection.getSslBypass(),
         userAgent = connection.getUserAgent(),
-        customHeaders = connection.getCustomHeaders(),
+        customHeaders = connection.getCustomHeaders().takeIf { includeCustomHeaders },
         localUrls = connection.getLocalUrls(),
       )
     }
 
-    fun importSettings(backup: SettingsBackup) {
+    /**
+     * Applies a backup. The SSL bypass is never imported: a shared or tampered settings file
+     * must not silently turn off certificate checks. The report says when the file asked for it,
+     * so the user can be told and enable it by hand if their server needs it.
+     */
+    fun importSettings(backup: SettingsBackup): ImportReport {
       backup.colorScheme
         ?.let { runCatching { ColorScheme.valueOf(it) }.getOrNull() }
         ?.let { appearance.saveColorScheme(it) }
@@ -97,7 +106,6 @@ class SettingsBackupManager
 
       backup.sleepTimerSettings?.let { playback.saveSleepTimerSettings(it) }
 
-      backup.crashReportingEnabled?.let { diagnostics.saveAcraEnabled(it) }
       backup.activityLoggingEnabled?.let { diagnostics.saveActivityLoggingEnabled(it) }
 
       backup.forceCacheEnabled?.let {
@@ -107,10 +115,11 @@ class SettingsBackupManager
         }
       }
 
-      backup.bypassSsl?.let { connection.saveSslBypass(it) }
       backup.userAgent?.let { connection.saveUserAgent(it) }
       backup.customHeaders?.let { connection.saveCustomHeaders(it) }
       backup.localUrls?.let { connection.saveLocalUrls(it) }
+
+      return ImportReport(sslBypassSkipped = backup.bypassSsl == true && connection.getSslBypass().not())
     }
 
     private fun org.grakovne.lissen.domain.TimerOption.toDto() =
@@ -137,3 +146,8 @@ class SettingsBackupManager
         }
       }
   }
+
+/** What an import left out on purpose, for the listener to be told. */
+data class ImportReport(
+  val sslBypassSkipped: Boolean = false,
+)

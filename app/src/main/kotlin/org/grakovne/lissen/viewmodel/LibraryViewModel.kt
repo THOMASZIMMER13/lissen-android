@@ -29,12 +29,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import org.grakovne.lissen.R
+import org.grakovne.lissen.common.announcement.AnnouncementBus
+import org.grakovne.lissen.common.announcement.toggleFavoriteAndAnnounce
 import org.grakovne.lissen.common.sortedBySeriesPosition
 import org.grakovne.lissen.content.LissenMediaProvider
+import org.grakovne.lissen.content.cache.persistent.DownloadStarter
 import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.LibraryEntry
 import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.domain.RecentBook
+import org.grakovne.lissen.persistence.preferences.FavoritesPreferences
 import org.grakovne.lissen.persistence.preferences.LibraryPreferences
 import org.grakovne.lissen.ui.screens.library.paging.LibraryDefaultPagingSource
 import org.grakovne.lissen.ui.screens.library.paging.LibrarySearchPagingSource
@@ -48,7 +53,19 @@ class LibraryViewModel
   constructor(
     private val mediaChannel: LissenMediaProvider,
     private val preferences: LibraryPreferences,
+    private val favoritesPreferences: FavoritesPreferences,
+    private val announcements: AnnouncementBus,
+    private val downloadStarter: DownloadStarter,
   ) : ViewModel() {
+    val favorites: Flow<Set<String>> = favoritesPreferences.favoritesFlow
+
+    fun toggleFavorite(id: String) = toggleFavoriteAndAnnounce(id, favoritesPreferences, announcements)
+
+    /** The row's quick "Download" action: a whole book, or a podcast's next episodes. */
+    fun download(id: String) {
+      viewModelScope.launch { downloadStarter.quickDownload(id) }
+    }
+
     internal var dispatcher: CoroutineDispatcher = Dispatchers.IO
 
     private val _recentBooks = MutableStateFlow<List<RecentBook>>(emptyList())
@@ -119,12 +136,28 @@ class LibraryViewModel
       Pager(
         config = pageConfig,
         pagingSourceFactory = {
-          val source = LibraryDefaultPagingSource(preferences, mediaChannel) { _totalCount.value = it }
+          val source =
+            LibraryDefaultPagingSource(
+              preferences = preferences,
+              mediaChannel = mediaChannel,
+              onOfflineChanged = ::onLibraryOfflineChanged,
+            ) { _totalCount.value = it }
           defaultPagingSource = source
 
           source
         },
       ).flow.cachedIn(viewModelScope)
+    }
+
+    // True while the list shows the downloaded books because the server is out of reach.
+    private val _offline = MutableStateFlow(false)
+    val offline: StateFlow<Boolean> = _offline.asStateFlow()
+
+    /** Said once when the list switches to the downloaded books; Retry (refreshLibrary) asks the server again. */
+    private fun onLibraryOfflineChanged(offline: Boolean) {
+      val switchedOffline = offline && _offline.value.not()
+      _offline.value = offline
+      if (switchedOffline) announcements.announce(R.string.announcement_home_offline)
     }
 
     fun requestSearch() {
@@ -153,7 +186,8 @@ class LibraryViewModel
 
         false -> {
           _expandedGroups.value = _expandedGroups.value + groupId
-          viewModelScope.launch { fetchGroupBooks(entry) }
+          // the listener opened this group: a failure is announced, not shown as an empty group
+          viewModelScope.launch { fetchGroupBooks(entry, announceFailure = true) }
         }
       }
     }
@@ -186,7 +220,15 @@ class LibraryViewModel
 
     private fun alreadyResolved(groupId: String): Boolean = groupBooks.containsKey(groupId) || groupId in groupLoading
 
-    private suspend fun fetchGroupBooks(entry: LibraryEntry) {
+    /**
+     * Loads a series/author group. [announceFailure] is set when the listener expanded the group
+     * themselves; background prefetching on scroll stays silent so being offline does not
+     * produce a burst of announcements.
+     */
+    private suspend fun fetchGroupBooks(
+      entry: LibraryEntry,
+      announceFailure: Boolean = false,
+    ) {
       val groupId = entry.groupId() ?: return
       if (alreadyResolved(groupId)) {
         return
@@ -206,14 +248,66 @@ class LibraryViewModel
         onSuccess = { books ->
           val ordered =
             when (entry) {
-              is LibraryEntry.SeriesEntry -> books.sortedBySeriesPosition()
+              is LibraryEntry.SeriesEntry -> books.sortedBySeriesPosition(entry.title)
               else -> books
             }
           groupBooks[groupId] = ordered
         },
-        onFailure = { },
+        onFailure = {
+          if (announceFailure) {
+            announcements.announce(R.string.announcement_group_load_failed)
+          }
+        },
       )
       groupLoading.remove(groupId)
+    }
+
+    /** The books of a series (in reading order) or of an author, fetched once and kept. */
+    suspend fun fetchGroupBookList(entry: LibraryEntry): List<Book> {
+      fetchGroupBooks(entry, announceFailure = true)
+      return entry.groupId()?.let { groupBooks[it] }.orEmpty()
+    }
+
+    /**
+     * A whole series or author in one action: every book not downloaded yet, each started
+     * without its own announcement, then one for the group (its title for a single book).
+     */
+    fun downloadGroup(
+      entry: LibraryEntry,
+      alreadyDownloaded: Set<String>,
+    ) {
+      viewModelScope.launch {
+        val missing = fetchGroupBookList(entry).filter { it.id !in alreadyDownloaded }
+        if (missing.isEmpty()) {
+          announcements.announce(R.string.announcement_group_already_downloaded)
+          return@launch
+        }
+
+        val started = missing.filter { downloadStarter.quickDownload(it.id, announce = false) }
+        when (started.size) {
+          0 -> announcements.announce(R.string.announcement_download_start_failed)
+          1 -> announcements.announce(R.string.announcement_download_started, started.first().title)
+          else -> announcements.announce(R.string.announcement_group_download_started, started.size)
+        }
+      }
+    }
+
+    /** Removes the downloaded books of a series or author ([drop] deletes them), said once. */
+    fun removeGroupDownloads(
+      entry: LibraryEntry,
+      downloaded: Set<String>,
+      drop: suspend (List<String>) -> Unit,
+    ) {
+      viewModelScope.launch {
+        val ids = fetchGroupBookList(entry).map { it.id }.filter { it in downloaded }
+        if (ids.isEmpty()) {
+          announcements.announce(R.string.announcement_group_nothing_downloaded)
+          return@launch
+        }
+
+        drop(ids)
+        announcements.announce(R.string.announcement_downloads_removed)
+      }
     }
 
     fun applyLinkedSearch(token: String) {

@@ -46,7 +46,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,9 +58,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.grakovne.lissen.R
 import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.common.LibraryOrderingConfiguration
@@ -90,10 +95,10 @@ fun QuickSettingsComposable(
   settingsModelView: SettingsViewModel = hiltViewModel(),
   libraryViewModel: LibraryViewModel = hiltViewModel(),
 ) {
-  val forceCache by cachingModelView.forceCache.collectAsState(false)
-  val hideCompleted by settingsModelView.hideCompleted.collectAsState(false)
-  val grouping by settingsModelView.libraryGrouping.collectAsState(LibraryGrouping.NONE)
-  val ordering by settingsModelView.preferredLibraryOrdering.collectAsState()
+  val forceCache by cachingModelView.forceCache.collectAsStateWithLifecycle(false)
+  val hideCompleted by settingsModelView.hideCompleted.collectAsStateWithLifecycle(false)
+  val grouping by settingsModelView.libraryGrouping.collectAsStateWithLifecycle(LibraryGrouping.NONE)
+  val ordering by settingsModelView.preferredLibraryOrdering.collectAsStateWithLifecycle()
   val context = LocalContext.current
   val view = LocalView.current
   val isLibrary = libraryViewModel.fetchPreferredLibraryType() == LibraryType.LIBRARY
@@ -231,12 +236,16 @@ private fun ToggleRow(
 ) {
   val view = LocalView.current
   val contentColor = colorScheme.onSurface.copy(alpha = if (enabled) 1f else DISABLED_ALPHA)
+  val toggleStateLabel = stringResource(if (checked) R.string.a11y_on else R.string.a11y_off)
   Row(
     modifier =
       Modifier
         .fillMaxWidth()
         .then(if (enabled) Modifier.clickable { withHaptic(view) { onClick() } } else Modifier)
-        .padding(horizontal = 16.dp, vertical = 10.dp),
+        .semantics(mergeDescendants = true) {
+          role = Role.Switch
+          stateDescription = toggleStateLabel
+        }.padding(horizontal = 16.dp, vertical = 10.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Icon(
@@ -268,11 +277,13 @@ private fun PickerHeaderRow(
   val view = LocalView.current
   val labelColor = colorScheme.onSurface.copy(alpha = if (enabled) 1f else DISABLED_ALPHA)
   val valueColor = colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else DISABLED_ALPHA)
+  val expandStateLabel = stringResource(if (expanded) R.string.a11y_expanded else R.string.a11y_collapsed)
   Row(
     modifier =
       Modifier
         .fillMaxWidth()
         .then(if (enabled) Modifier.clickable { withHaptic(view) { onClick() } } else Modifier)
+        .semantics(mergeDescendants = true) { stateDescription = expandStateLabel }
         .padding(horizontal = 16.dp, vertical = 14.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
@@ -313,11 +324,13 @@ private fun OptionRow(
   onClick: () -> Unit,
 ) {
   val view = LocalView.current
+  val isSelected = selected
   Row(
     modifier =
       Modifier
         .fillMaxWidth()
         .clickable { withHaptic(view) { onClick() } }
+        .semantics(mergeDescendants = true) { this.selected = isSelected }
         .padding(start = 24.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {

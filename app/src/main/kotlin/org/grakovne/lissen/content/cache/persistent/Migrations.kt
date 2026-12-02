@@ -434,3 +434,15 @@ val MIGRATION_21_22 =
       )
     }
   }
+
+/**
+ * Playback progress gets a "pending sync" flag: a position written locally that the server has
+ * not acknowledged yet. Existing rows start as synced (0), the only value that is never invented;
+ * the column is NOT NULL with a default so Room's schema check matches the entity.
+ */
+val MIGRATION_22_23 =
+  object : Migration(22, 23) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+      db.execSQL("ALTER TABLE media_progress ADD COLUMN pendingSync INTEGER NOT NULL DEFAULT 0")
+    }
+  }

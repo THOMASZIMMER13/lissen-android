@@ -14,7 +14,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import kotlin.math.roundToInt
@@ -59,8 +62,21 @@ fun CommonSlider(
       modifier =
         Modifier
           .fillMaxWidth()
-          .semantics { stateDescription = formatHeader(current) }
-          .sliderDrag(sliderState, VISIBLE_SEGMENTS),
+          .semantics {
+            stateDescription = formatHeader(current)
+            // Make the slider adjustable for TalkBack (swipe up/down or volume keys),
+            // stepping through the same discrete values as the visual drag.
+            progressBarRangeInfo =
+              ProgressBarRangeInfo(
+                current = current,
+                range = floatRange,
+                steps = (range.last - range.first - 1).coerceAtLeast(0),
+              )
+            setProgress { target ->
+              onUpdate(target.coerceIn(floatRange))
+              true
+            }
+          }.sliderDrag(sliderState, VISIBLE_SEGMENTS),
       contentAlignment = Alignment.TopCenter,
     ) {
       val segmentWidth: Dp = maxWidth / VISIBLE_SEGMENTS

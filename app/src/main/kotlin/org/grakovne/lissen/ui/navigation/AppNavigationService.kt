@@ -23,6 +23,37 @@ class AppNavigationService(
     host.navigate(libraryRoute(token)) { launchSingleTop = true }
   }
 
+  /** Navigates to a top-level bottom-navigation tab, preserving each tab's own back stack. */
+  private fun showTab(route: String) {
+    host.navigate(route) {
+      val startId = host.graph.findStartDestination().id
+      popUpTo(startId) { saveState = true }
+      launchSingleTop = true
+      restoreState = true
+    }
+  }
+
+  fun showHome() = showTab(ROUTE_HOME)
+
+  /**
+   * Makes Home the new root of the back stack (after login, or when leaving a player that was
+   * opened directly at launch), mirroring Home being the default start destination.
+   */
+  fun showHomeAsRoot() {
+    host.navigate(ROUTE_HOME) {
+      val startId = host.graph.findStartDestination().id
+      popUpTo(startId) { inclusive = true }
+
+      launchSingleTop = true
+    }
+  }
+
+  fun showDownloads() = showTab(ROUTE_DOWNLOADS)
+
+  fun showSearch() = showTab(ROUTE_SEARCH)
+
+  fun showLibraryTab() = showTab(ROUTE_LIBRARY)
+
   fun goBack() {
     if (host.previousBackStackEntry != null) {
       host.popBackStack()

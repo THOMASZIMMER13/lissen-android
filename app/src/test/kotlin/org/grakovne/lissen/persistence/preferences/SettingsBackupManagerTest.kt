@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import com.squareup.moshi.Types
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.spyk
 import io.mockk.verify
 import org.grakovne.lissen.channel.common.DEFAULT_USER_AGENT
 import org.grakovne.lissen.common.AudioFocusLossPolicy
@@ -50,7 +51,15 @@ class SettingsBackupManagerTest {
     every { sharedPreferences.getInt(any(), any()) } answers { secondArg() }
     every { sharedPreferences.getFloat(any(), any()) } answers { secondArg() }
 
-    val store = SecurePreferenceStore(context)
+    // The Android Keystore is not available on the JVM: secrets go through as plain strings,
+    // under their own keys, so tests can still see which key holds what.
+    val store = spyk(SecurePreferenceStore(context))
+    every { store.writeSecret(any(), any()) } answers {
+      editor.putString(firstArg(), secondArg())
+      Unit
+    }
+    every { store.readSecret(any()) } answers { sharedPreferences.getString(firstArg(), null) }
+
     val library = LibraryPreferences(store)
     preferences =
       SettingsBackupManager(
@@ -211,8 +220,7 @@ class SettingsBackupManagerTest {
     }
 
     @Test
-    fun `maps crash reporting, activity logging, force cache, bypass ssl and user agent`() {
-      every { sharedPreferences.getBoolean("acra.enable", true) } returns false
+    fun `maps activity logging, force cache, bypass ssl and user agent`() {
       every { sharedPreferences.getBoolean("activity_logging_enabled", true) } returns false
       every { sharedPreferences.getBoolean("cache_force_enabled", false) } returns true
       every { sharedPreferences.getBoolean("bypass_ssl", false) } returns true
@@ -220,7 +228,6 @@ class SettingsBackupManagerTest {
 
       val backup = preferences.exportSettings()
 
-      assertFalse(backup.crashReportingEnabled == true)
       assertFalse(backup.activityLoggingEnabled == true)
       assertTrue(backup.forceCacheEnabled == true)
       assertTrue(backup.bypassSsl == true)
@@ -240,10 +247,21 @@ class SettingsBackupManagerTest {
       every { sharedPreferences.getString("local_urls", null) } returns
         moshi.adapter<List<LocalUrl>>(urlsType).toJson(urls)
 
-      val backup = preferences.exportSettings()
+      val backup = preferences.exportSettings(includeCustomHeaders = true)
 
       assertEquals(headers, backup.customHeaders)
       assertEquals(urls, backup.localUrls)
+    }
+
+    @Test
+    fun `custom headers are left out of the export unless asked for`() {
+      val headersType = Types.newParameterizedType(List::class.java, ServerRequestHeader::class.java)
+      every { sharedPreferences.getString("custom_headers_secret", null) } returns
+        moshi
+          .adapter<List<ServerRequestHeader>>(headersType)
+          .toJson(listOf(ServerRequestHeader(name = "X-Token", value = "secret")))
+
+      assertNull(preferences.exportSettings().customHeaders)
     }
 
     @Test
@@ -260,7 +278,7 @@ class SettingsBackupManagerTest {
       assertEquals(EqualizerSettings.Default, backup.equalizer)
       assertEquals(LibraryOrderingConfiguration.default, backup.libraryOrdering)
       assertEquals(DEFAULT_USER_AGENT, backup.userAgent)
-      assertEquals(emptyList<ServerRequestHeader>(), backup.customHeaders)
+      assertNull(backup.customHeaders)
       assertEquals(emptyList<LocalUrl>(), backup.localUrls)
       assertNull(backup.defaultSleepTimerType)
       assertNull(backup.defaultSleepTimerMinutes)
@@ -316,9 +334,7 @@ class SettingsBackupManagerTest {
           hideCompleted = true,
           autoDownloadDelayed = true,
           downloadChaptersCount = 12,
-          crashReportingEnabled = false,
           activityLoggingEnabled = false,
-          bypassSsl = true,
           userAgent = "CustomAgent/2.0",
         ),
       )
@@ -330,10 +346,22 @@ class SettingsBackupManagerTest {
       verify { editor.putBoolean("hide_completed", true) }
       verify { editor.putBoolean("auto_download_delayed", true) }
       verify { editor.putInt("download_chapters_count", 12) }
-      verify { editor.putBoolean("acra.enable", false) }
       verify { editor.putBoolean("activity_logging_enabled", false) }
-      verify { editor.putBoolean("bypass_ssl", true) }
       verify { editor.putString("user_agent", "CustomAgent/2.0") }
+    }
+
+    @Test
+    fun `never imports the SSL bypass and reports that it was left out`() {
+      val report = preferences.importSettings(SettingsBackup(bypassSsl = true))
+
+      verify(exactly = 0) { editor.putBoolean("bypass_ssl", any()) }
+      assertEquals(true, report.sslBypassSkipped)
+    }
+
+    @Test
+    fun `nothing to report when the backup does not ask for the SSL bypass`() {
+      assertEquals(false, preferences.importSettings(SettingsBackup(bypassSsl = false)).sslBypassSkipped)
+      assertEquals(false, preferences.importSettings(SettingsBackup()).sslBypassSkipped)
     }
 
     @Test
@@ -479,7 +507,9 @@ class SettingsBackupManagerTest {
 
       preferences.importSettings(SettingsBackup(customHeaders = headers, localUrls = urls))
 
-      verify { editor.putString("custom_headers", match { it.contains("X-Token") }) }
+      // stored encrypted under its own key; the plain-text key of earlier versions is dropped
+      verify { editor.putString("custom_headers_secret", match { it.contains("X-Token") }) }
+      verify(exactly = 0) { editor.putString("custom_headers", any()) }
       verify { editor.putString("local_urls", match { it.contains("HomeWifi") }) }
     }
 

@@ -14,23 +14,27 @@ import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.content.cache.persistent.LocalCacheRepository
 import org.grakovne.lissen.content.cache.temporary.SeriesCoverProvider
+import org.grakovne.lissen.domain.CoverSize
 import java.io.File
 import javax.inject.Singleton
 
+/** A book cover to draw; [size] is a thumbnail unless the screen shows it large (the player). */
 data class BookCoverKey(
   val bookId: String,
+  val size: CoverSize = CoverSize.THUMBNAIL,
 )
 
 class BookCoverFetcher(
   private val localCacheRepository: LocalCacheRepository,
   private val mediaChannel: LissenMediaProvider,
   private val bookId: String,
+  private val size: CoverSize,
   options: Options,
 ) : ImageFetcher(options) {
   override suspend fun resolve(): OperationResult<File> =
     when {
       localOnly -> localCacheRepository.fetchBookCover(bookId)
-      else -> mediaChannel.fetchBookCover(bookId)
+      else -> mediaChannel.fetchBookCover(bookId, size)
     }
 }
 
@@ -42,14 +46,15 @@ class BookCoverFetcherFactory(
     data: BookCoverKey,
     options: Options,
     imageLoader: ImageLoader,
-  ): BookCoverFetcher = BookCoverFetcher(localCacheRepository, mediaChannel, data.bookId, options)
+  ): BookCoverFetcher = BookCoverFetcher(localCacheRepository, mediaChannel, data.bookId, data.size, options)
 }
 
 class BookCoverKeyer : Keyer<BookCoverKey> {
+  // the size is part of the key: the image loader's memory cache keeps both sizes apart
   override fun key(
     data: BookCoverKey,
     options: Options,
-  ): String = "book:${data.bookId}"
+  ): String = "book:${data.bookId}:${data.size}"
 }
 
 @Module

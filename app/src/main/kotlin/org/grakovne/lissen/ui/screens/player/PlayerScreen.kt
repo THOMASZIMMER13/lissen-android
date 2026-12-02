@@ -37,10 +37,10 @@ import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.MaterialTheme.typography
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -61,9 +62,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.withResumed
 import coil3.ImageLoader
 import org.grakovne.lissen.R
+import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.ui.adaptive.isWideLayout
@@ -112,11 +115,16 @@ fun PlayerScreen(
 
   val titleTextStyle = typography.titleLarge.copy(fontWeight = FontWeight.SemiBold)
 
-  val playingBook by playerViewModel.book.collectAsState()
-  val isPlaybackReady by playerViewModel.isPlaybackReady.collectAsState()
-  val playingQueueExpanded by playerViewModel.playingQueueExpanded.collectAsState()
-  val searchRequested by playerViewModel.searchRequested.collectAsState()
-  val preparingError by playerViewModel.preparingError.collectAsState()
+  val playingBook by playerViewModel.book.collectAsStateWithLifecycle()
+
+  // the player of the next book of the series, started at once (the listener asked for it)
+  val playNextInSeries: (Book) -> Unit = { next ->
+    navController.showPlayer(next.id, next.title, next.subtitle, startInstantly = true)
+  }
+  val isPlaybackReady by playerViewModel.isPlaybackReady.collectAsStateWithLifecycle()
+  val playingQueueExpanded by playerViewModel.playingQueueExpanded.collectAsStateWithLifecycle()
+  val searchRequested by playerViewModel.searchRequested.collectAsStateWithLifecycle()
+  val preparingError by playerViewModel.preparingError.collectAsStateWithLifecycle()
 
   val view = LocalView.current
   val bufferingAnnouncement = stringResource(R.string.a11y_buffering)
@@ -140,14 +148,14 @@ fun PlayerScreen(
   var bookmarksSelected by remember { mutableStateOf(false) }
   var orderingSelected by remember { mutableStateOf(false) }
 
-  val preferredLibraryType by libraryViewModel.preferredLibraryType.collectAsState()
+  val preferredLibraryType by libraryViewModel.preferredLibraryType.collectAsStateWithLifecycle()
 
   // while the requested item is still loading, playingBook may hold the previous item of another
   // type; the screen keeps rendering that item, so its type drives the labels, but only the
   // requested item decides whether ordering is offered
   val requestedBook = playingBook?.takeIf { it.id == bookId }
   val libraryType = playingBook?.libraryType ?: preferredLibraryType
-  val episodeOrdering by remember(bookId) { playerViewModel.episodeOrdering(bookId) }.collectAsState(initial = null)
+  val episodeOrdering by remember(bookId) { playerViewModel.episodeOrdering(bookId) }.collectAsStateWithLifecycle(initialValue = null)
 
   val sortable = isSortable(requestedBook, preferredLibraryType)
 
@@ -166,7 +174,7 @@ fun PlayerScreen(
     when {
       searchRequested -> playerViewModel.dismissSearch()
       playingQueueExpanded -> playerViewModel.collapsePlayingQueue()
-      playInstantly -> navController.showLibrary(clearHistory = true)
+      playInstantly -> navController.showHomeAsRoot()
       else -> navController.goBack()
     }
   }
@@ -240,7 +248,7 @@ fun PlayerScreen(
                     ) {
                       Icon(
                         imageVector = Search,
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.a11y_search),
                       )
                     }
                   }
@@ -276,7 +284,7 @@ fun PlayerScreen(
                     ) {
                       Icon(
                         imageVector = Icons.Outlined.BookmarkBorder,
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.bookmarks_title),
                       )
                     }
                   }
@@ -291,7 +299,7 @@ fun PlayerScreen(
                     ) {
                       Icon(
                         imageVector = Icons.Outlined.Info,
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.a11y_item_details),
                       )
                     }
                   }
@@ -319,7 +327,7 @@ fun PlayerScreen(
           ) {
             Icon(
               imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-              contentDescription = null,
+              contentDescription = stringResource(R.string.a11y_back),
               tint = colorScheme.onSurface,
             )
           }
@@ -365,6 +373,7 @@ fun PlayerScreen(
                 .weight(0.45f)
                 .fillMaxHeight()
                 .padding(horizontal = 8.dp, vertical = 12.dp),
+            onPlayNextInSeries = playNextInSeries,
           )
 
           PlayerQueueSection(
@@ -401,6 +410,7 @@ fun PlayerScreen(
               imageLoader = imageLoader,
               libraryType = libraryType,
               settingsViewModel = settingsViewModel,
+              onPlayNextInSeries = playNextInSeries,
             )
           }
 
@@ -458,6 +468,7 @@ private fun PlayerArtworkAndControls(
   libraryType: LibraryType,
   settingsViewModel: SettingsViewModel,
   modifier: Modifier = Modifier,
+  onPlayNextInSeries: (Book) -> Unit = {},
 ) {
   Column(
     horizontalAlignment = Alignment.CenterHorizontally,
@@ -485,6 +496,26 @@ private fun PlayerArtworkAndControls(
         settingsViewModel = settingsViewModel,
       )
     }
+
+    NextInSeriesButton(playerViewModel = playerViewModel, onPlay = onPlayNextInSeries)
+  }
+}
+
+/** Once a book of a series has ended: its next book, offered, never started by itself. */
+@Composable
+private fun NextInSeriesButton(
+  playerViewModel: PlayerViewModel,
+  onPlay: (Book) -> Unit,
+) {
+  val next by playerViewModel.nextInSeries.collectAsStateWithLifecycle()
+
+  next?.let { book ->
+    TextButton(
+      onClick = { onPlay(book) },
+      modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+    ) {
+      Text(stringResource(R.string.player_play_next_in_series, book.title))
+    }
   }
 }
 
@@ -498,9 +529,10 @@ private fun PlayerArtworkAndControlsWide(
   imageLoader: ImageLoader,
   settingsViewModel: SettingsViewModel,
   modifier: Modifier = Modifier,
+  onPlayNextInSeries: (Book) -> Unit = {},
 ) {
   val context = LocalContext.current
-  val currentChapterIndex by playerViewModel.currentChapterIndex.collectAsState()
+  val currentChapterIndex by playerViewModel.currentChapterIndex.collectAsStateWithLifecycle()
 
   Column(
     horizontalAlignment = Alignment.CenterHorizontally,
@@ -584,6 +616,8 @@ private fun PlayerArtworkAndControlsWide(
         settingsViewModel = settingsViewModel,
       )
     }
+
+    NextInSeriesButton(playerViewModel = playerViewModel, onPlay = onPlayNextInSeries)
   }
 }
 
@@ -631,6 +665,7 @@ fun InfoRow(
   textValue: String,
   onClick: (() -> Unit)? = null,
   testTag: String? = null,
+  onClickLabel: String? = null,
 ) {
   Spacer(modifier = Modifier.height(8.dp))
 
@@ -641,14 +676,18 @@ fun InfoRow(
         .let { if (testTag != null) it.testTag(testTag) else it }
         .let { base ->
           when (onClick) {
+            // read as one stop ("Narrator: …") instead of the label and the value apart
             null -> {
-              base
+              base.semantics(mergeDescendants = true) {}
             }
 
+            // a link: a button that says where it leads ("see the books by …")
             else -> {
               base.clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
+                role = Role.Button,
+                onClickLabel = onClickLabel,
               ) { onClick() }
             }
           }

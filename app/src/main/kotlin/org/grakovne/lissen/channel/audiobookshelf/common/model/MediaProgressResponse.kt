@@ -12,4 +12,7 @@ data class MediaProgressResponse(
   val isFinished: Boolean,
   val lastUpdate: Long,
   val progress: Double,
+  // the progress's own id (a UUID), needed to take it off "Continue listening"; last, with a
+  // default, so existing positional constructions keep compiling
+  val id: String? = null,
 )
