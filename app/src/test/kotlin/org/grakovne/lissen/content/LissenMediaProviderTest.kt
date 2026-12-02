@@ -316,6 +316,23 @@ class LissenMediaProviderTest {
       }
 
     @Test
+    fun `a server that does not answer opens the downloaded copy after 8 seconds`() =
+      kotlinx.coroutines.test.runTest {
+        val item = detailedItem("book-1")
+        every { preferences.isForceCache() } returns false
+        coEvery { mediaChannel.fetchBook("book-1") } coAnswers {
+          kotlinx.coroutines.delay(60_000)
+          OperationResult.Success(item)
+        }
+        coEvery { localCacheRepository.fetchBook("book-1") } returns item
+
+        val result = provider.fetchBook("book-1")
+
+        assertInstanceOf(OperationResult.Success::class.java, result)
+        assertEquals(8_000L, testScheduler.currentTime)
+      }
+
+    @Test
     fun `returns Error when channel fails and no cached copy exists`() =
       runBlocking {
         every { preferences.isForceCache() } returns false

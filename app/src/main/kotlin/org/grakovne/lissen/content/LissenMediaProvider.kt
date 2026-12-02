@@ -463,9 +463,12 @@ class LissenMediaProvider
       val fetched: OperationResult<DetailedItem> =
         when (useServer) {
           true -> {
-            provideChannelFor(libraryType)
-              .fetchBook(bookId)
-              .map { ChapterOrdering.canonical(it) }
+            // a server switched off behind a reachable address would hold the book ~20 s
+            // (the HTTP client's timeouts): past BOOK_SERVER_TIMEOUT_MS the downloaded copy opens
+            (
+              withTimeoutOrNull(BOOK_SERVER_TIMEOUT_MS) { provideChannelFor(libraryType).fetchBook(bookId) }
+                ?: OperationResult.Error(OperationError.NetworkError, "No answer within ${BOOK_SERVER_TIMEOUT_MS}ms")
+            ).map { ChapterOrdering.canonical(it) }
               .map { mergeLocalItemProgress(it) }
               .foldAsync(
                 onSuccess = { OperationResult.Success(it) },
@@ -760,5 +763,8 @@ class LissenMediaProvider
       // far beyond any phone's downloads: one query lists them all
       private const val DOWNLOADED_BOOKS_LIMIT = 10_000
       private const val LISTENING_STATES_TIMEOUT_MS = 5_000L
+
+      // a book's full details: a little longer than Home's lists
+      private const val BOOK_SERVER_TIMEOUT_MS = 8_000L
     }
   }
