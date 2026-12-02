@@ -24,6 +24,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -54,6 +57,11 @@ fun AdvancedSettingsComposable(
 
   val activityLoggingEnabled by viewModel.activityLoggingEnabled.collectAsStateWithLifecycle()
   val activityLoggingEnabledOnStart = viewModel.activityLoggingEnabledOnStart
+  var logViewerOpen by remember { mutableStateOf(false) }
+
+  if (logViewerOpen) {
+    LogViewerDialog(onDismissRequest = { logViewerOpen = false })
+  }
 
   val context = LocalContext.current
 
@@ -96,6 +104,14 @@ fun AdvancedSettingsComposable(
             description = stringResource(R.string.export_logs_description),
             enabled = activityLoggingEnabledOnStart,
             onclick = { shareLogs(context, viewModel) },
+          )
+
+          // the log read in the app, without a computer
+          AdvancedSettingsSimpleItemComposable(
+            title = stringResource(R.string.log_viewer_title),
+            description = stringResource(R.string.log_viewer_description),
+            enabled = activityLoggingEnabledOnStart,
+            onclick = { logViewerOpen = true },
           )
 
           AdvancedSettingsNavigationItemComposable(

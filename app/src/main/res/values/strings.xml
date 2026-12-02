@@ -396,6 +396,14 @@
     <string name="group_download_confirm_title">Download %1$d books?</string>
     <string name="group_download_confirm_text">%1$s: %2$d books will be downloaded. Books already downloaded are skipped.</string>
     <string name="group_download_confirm">Download</string>
+    <string name="log_viewer_title">View the log</string>
+    <string name="log_viewer_description">The last entries of the activity log, in the app</string>
+    <string name="log_viewer_close">Close</string>
+    <string name="log_viewer_clear">Clear the log</string>
+    <string name="log_viewer_loading">Reading the log…</string>
+    <string name="log_viewer_empty">The log is empty</string>
+    <string name="log_viewer_order">%1$d entries, the most recent first</string>
+    <string name="announcement_log_cleared">Log cleared</string>
     <string name="update_title">Update</string>
     <string name="update_installed_version">Installed version: %1$s</string>
     <string name="update_check">Check for an update</string>

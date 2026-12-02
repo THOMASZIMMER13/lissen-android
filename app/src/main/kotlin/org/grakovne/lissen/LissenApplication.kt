@@ -49,7 +49,15 @@ class LissenApplication : Application() {
 
     if (preferences.isActivityLoggingEnabled()) {
       try {
-        Timber.plant(lissenLogProvider.provideLoggingTree())
+        val tree = lissenLogProvider.provideLoggingTree()
+        Timber.plant(tree)
+
+        // a crash is written to the log before the app closes, then handled as before
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+          runCatching { tree.logCrashNow(thread, error) }
+          previous?.uncaughtException(thread, error)
+        }
       } catch (ex: Exception) {
         Timber.e("Unable to plant file logging tree due to: ${ex.message}")
       }
