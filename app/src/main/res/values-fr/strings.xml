@@ -150,7 +150,7 @@
     <string name="settings_screen_internal_connection_url_description">Définir l\'accès au serveur pour le Wi-Fi domestique. Ces adresses servent aussi de secours quand l\'adresse principale ne répond pas.</string>
     <string name="connection_address_in_use_main">Adresse utilisée : principale</string>
     <string name="connection_address_in_use_backup">Adresse utilisée : secours, %1$s</string>
-    <string name="local_url_hint_ssid_name">Nom du réseau WiFi</string>
+    <string name="local_url_hint_ssid_name">Nom du réseau WiFi (facultatif)</string>
     <string name="location_permission_request_hint">L\'application nécessite l\'accès à la localisation pour détecter le nom du Wi-Fi</string>
     <string name="permission_request_grant_button">Autoriser</string>
     <string name="settings_screen_clear_thumbnail_cache_title">Nettoyer le cache des miniatures</string>

@@ -487,9 +487,10 @@ class SettingsViewModel
       val meaningfulRoutes =
         urls
           .map { it.clean() }
-          .distinctBy { it.ssid }
-          .filterNot { it.ssid.isEmpty() }
+          // an address without Wi-Fi name is kept: it is a backup address, tried whenever the
+          // address in use does not answer (the Wi-Fi name needs the location permission)
           .filterNot { it.route.isEmpty() }
+          .distinctBy { it.ssid.ifEmpty { it.route } }
 
       connection.saveLocalUrls(meaningfulRoutes)
     }

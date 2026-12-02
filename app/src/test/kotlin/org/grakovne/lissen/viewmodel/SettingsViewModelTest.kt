@@ -498,16 +498,17 @@ class SettingsViewModelTest {
   @Nested
   inner class LocalUrls {
     @Test
-    fun `updateLocalUrls filters out entries with empty ssid`() {
+    fun `updateLocalUrls keeps an address without wifi name, a backup address`() {
       val urls =
         listOf(
           LocalUrl(ssid = "", route = "http://192.168.1.1"),
           LocalUrl(ssid = "MyWifi", route = "http://192.168.1.2"),
+          LocalUrl(ssid = "", route = ""),
         )
       viewModel.updateLocalUrls(urls)
       verify {
         connection.saveLocalUrls(
-          match { saved -> saved.none { it.ssid.isEmpty() } },
+          match { saved -> saved.map { it.route } == listOf("http://192.168.1.1", "http://192.168.1.2") },
         )
       }
     }
