@@ -86,7 +86,10 @@ class CachingModelViewTest {
         seriesCoverProvider,
         announcements,
         downloadStarter,
-      )
+      ).also {
+        // the disk work runs on the test's dispatcher: it ends with the test, never after it
+        it.ioDispatcher = testDispatcher
+      }
   }
 
   @AfterEach

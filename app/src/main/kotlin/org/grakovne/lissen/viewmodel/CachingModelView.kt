@@ -8,6 +8,7 @@ import androidx.paging.PagingData
 import androidx.paging.PagingSource
 import androidx.paging.cachedIn
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -70,6 +71,10 @@ class CachingModelView
     // (Author -> Series -> books). Downloads are few, so loading them all is cheap.
     private val _allCachedItems = MutableStateFlow<List<DetailedItem>>(emptyList())
     val allCachedItems: StateFlow<List<DetailedItem>> = _allCachedItems.asStateFlow()
+
+    // where the disk work runs: the IO pool, or the test's own dispatcher so a test can wait for
+    // it (otherwise it may finish after the test and resume on a Main dispatcher already reset)
+    internal var ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 
     private val _activeProgress = MutableStateFlow<Map<String, CacheState>>(emptyMap())
 
@@ -153,7 +158,7 @@ class CachingModelView
     }
 
     suspend fun clearShortTermCache() {
-      withContext(Dispatchers.IO) {
+      withContext(ioDispatcher) {
         cachedCoverProvider.clearCache()
         seriesCoverProvider.clearCache()
       }
@@ -279,7 +284,7 @@ class CachingModelView
 
     fun fetchCachedItems() {
       viewModelScope.launch {
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
           pageSource?.invalidate()
         }
       }
@@ -288,7 +293,7 @@ class CachingModelView
     /** Loads every downloaded book (unpaged) for the grouped Downloads tab. */
     fun fetchAllCachedItems() {
       viewModelScope.launch {
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
           val accumulated = mutableListOf<DetailedItem>()
           var page = 0
           while (true) {
