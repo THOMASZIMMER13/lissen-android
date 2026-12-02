@@ -508,7 +508,8 @@ class SettingsViewModelTest {
       viewModel.updateLocalUrls(urls)
       verify {
         connection.saveLocalUrls(
-          match { saved -> saved.map { it.route } == listOf("http://192.168.1.1", "http://192.168.1.2") },
+          // clean() ends each address with a slash; the empty row is dropped
+          match { saved -> saved.map { it.route } == listOf("http://192.168.1.1/", "http://192.168.1.2/") },
         )
       }
     }
