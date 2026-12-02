@@ -394,6 +394,22 @@ class MediaRepository
       }
     }
 
+    /**
+     * Plays [book] from a list ("Play" in TalkBack's actions): resumes it when it is the book
+     * already prepared, otherwise prepares it at its position and plays it. Unlike
+     * prepareAndPlay, never plays the previously prepared book instead.
+     */
+    fun playBook(book: DetailedItem) {
+      Timber.d("playBook: bookId=${book.id}")
+      if (_playingBook.value?.id == book.id && isPlaybackReady.value) {
+        play()
+        return
+      }
+
+      _playAfterPrepare.value = true
+      startPreparingPlayback(book)
+    }
+
     fun togglePlayPause() {
       if (currentChapterIndex.value == -1) {
         Timber.w("Tried to toggle play/pause in the empty book. Skipping")

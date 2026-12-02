@@ -401,6 +401,11 @@
         <item quantity="other">%d books downloaded</item>
     </plurals>
     <string name="downloads_series_count_of_total">%1$d of %2$d downloaded</string>
+    <string name="action_play">Play</string>
+    <string name="action_pause">Pause</string>
+    <string name="announcement_quick_play">Playing: %1$s</string>
+    <string name="announcement_quick_pause">Paused: %1$s</string>
+    <string name="announcement_quick_play_failed">Cannot play %1$s: the server does not answer</string>
     <string name="log_viewer_title">View the log</string>
     <string name="log_viewer_description">The last entries of the activity log, in the app</string>
     <string name="log_viewer_close">Close</string>

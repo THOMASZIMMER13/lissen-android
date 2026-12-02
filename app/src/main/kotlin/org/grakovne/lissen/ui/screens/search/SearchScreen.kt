@@ -48,6 +48,9 @@ import org.grakovne.lissen.content.cache.persistent.CacheState
 import org.grakovne.lissen.content.progress.FinishedActionsViewModel
 import org.grakovne.lissen.content.search.MatchField
 import org.grakovne.lissen.domain.CacheStatus
+import org.grakovne.lissen.playback.QuickPlayAction
+import org.grakovne.lissen.playback.QuickPlayViewModel
+import org.grakovne.lissen.playback.quickPlayAction
 import org.grakovne.lissen.ui.navigation.AppNavigationService
 import org.grakovne.lissen.viewmodel.CachingModelView
 import org.grakovne.lissen.viewmodel.SearchResultItem
@@ -60,6 +63,7 @@ fun SearchScreen(
   viewModel: SearchViewModel = hiltViewModel(),
   cachingModelView: CachingModelView = hiltViewModel(),
   finishedActions: FinishedActionsViewModel = hiltViewModel(),
+  quickPlay: QuickPlayViewModel = hiltViewModel(),
 ) {
   // the downloaded books, one shared query for every result (as on Home)
   val cachedBookIds by cachingModelView.cachedBookIds.collectAsStateWithLifecycle()
@@ -140,6 +144,7 @@ fun SearchScreen(
             onDownload = { viewModel.download(book.id) },
             onRemoveDownload = { coroutineScope.launch { cachingModelView.dropCache(book.id) } },
             finishedActions = finishedActions.takeIf { it.available() },
+            quickPlay = quickPlay.takeIf { it.available() },
           )
         }
       }
@@ -214,7 +219,19 @@ private fun SearchResultRow(
   onDownload: () -> Unit,
   onRemoveDownload: () -> Unit,
   finishedActions: FinishedActionsViewModel? = null,
+  // "Play" / "Pause" first in TalkBack's actions (only passed for a books library)
+  quickPlay: QuickPlayViewModel? = null,
 ) {
+  val playingBookId by remember(quickPlay) {
+    quickPlay?.playingBookId ?: kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+  }.collectAsStateWithLifecycle()
+  val quickPlayLabel =
+    stringResource(
+      when (quickPlayAction(item.id, playingBookId, playingBookId != null)) {
+        QuickPlayAction.PLAY -> R.string.action_play
+        QuickPlayAction.PAUSE -> R.string.action_pause
+      },
+    )
   val markFinishedActionLabel = stringResource(R.string.home_action_mark_as_finished)
   val markUnfinishedActionLabel = stringResource(R.string.action_mark_as_unfinished)
   // a download of this book running now, as on Home: its percentage, and no second "Download"
@@ -260,6 +277,13 @@ private fun SearchResultRow(
           downloadText?.let { stateDescription = it }
           customActions =
             listOfNotNull(
+              // first: play the book here, at its position, without opening the player
+              quickPlay?.let { player ->
+                CustomAccessibilityAction(quickPlayLabel) {
+                  player.playOrPause(item.id, item.title)
+                  true
+                }
+              },
               CustomAccessibilityAction(favoriteActionLabel) {
                 onToggleFavorite()
                 true

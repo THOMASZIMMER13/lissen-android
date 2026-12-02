@@ -44,6 +44,9 @@ import org.grakovne.lissen.content.cache.persistent.CacheState
 import org.grakovne.lissen.content.progress.FinishedActionsViewModel
 import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.CacheStatus
+import org.grakovne.lissen.playback.QuickPlayAction
+import org.grakovne.lissen.playback.QuickPlayViewModel
+import org.grakovne.lissen.playback.quickPlayAction
 import org.grakovne.lissen.ui.components.AsyncShimmeringImage
 import org.grakovne.lissen.ui.components.BookCoverKey
 import org.grakovne.lissen.ui.navigation.AppNavigationService
@@ -63,7 +66,19 @@ fun BookComposable(
   onDownload: (() -> Unit)? = null,
   cachingModelView: CachingModelView? = null,
   finishedActions: FinishedActionsViewModel? = null,
+  // "Play" / "Pause" first in TalkBack's actions
+  quickPlay: QuickPlayViewModel? = null,
 ) {
+  val playingBookId by remember(quickPlay) {
+    quickPlay?.playingBookId ?: kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+  }.collectAsStateWithLifecycle()
+  val quickPlayLabel =
+    stringResource(
+      when (quickPlayAction(book.id, playingBookId, playingBookId != null)) {
+        QuickPlayAction.PLAY -> R.string.action_play
+        QuickPlayAction.PAUSE -> R.string.action_pause
+      },
+    )
   val markFinishedActionLabel = stringResource(R.string.home_action_mark_as_finished)
   val markUnfinishedActionLabel = stringResource(R.string.action_mark_as_unfinished)
   val context = LocalContext.current
@@ -117,6 +132,15 @@ fun BookComposable(
           // TalkBack custom actions (double-tap-and-hold) for secondary actions, so the card
           // stays one simple target. Only added when the caller wires the callbacks.
           val actions = mutableListOf<CustomAccessibilityAction>()
+          // first: play the book here, at its position, without opening the player
+          quickPlay?.takeIf { it.available() }?.let { player ->
+            actions.add(
+              CustomAccessibilityAction(quickPlayLabel) {
+                player.playOrPause(book.id, book.title)
+                true
+              },
+            )
+          }
           onToggleFavorite?.let { callback ->
             actions.add(
               CustomAccessibilityAction(favoriteActionLabel) {

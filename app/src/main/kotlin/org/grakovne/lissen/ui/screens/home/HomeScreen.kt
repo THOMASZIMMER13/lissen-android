@@ -45,6 +45,9 @@ import kotlinx.coroutines.launch
 import org.grakovne.lissen.R
 import org.grakovne.lissen.content.cache.persistent.CacheState
 import org.grakovne.lissen.domain.CacheStatus
+import org.grakovne.lissen.playback.QuickPlayAction
+import org.grakovne.lissen.playback.QuickPlayViewModel
+import org.grakovne.lissen.playback.quickPlayAction
 import org.grakovne.lissen.ui.navigation.AppNavigationService
 import org.grakovne.lissen.viewmodel.CachingModelView
 import org.grakovne.lissen.viewmodel.HomeViewModel
@@ -54,6 +57,7 @@ fun HomeScreen(
   navController: AppNavigationService,
   viewModel: HomeViewModel = hiltViewModel(),
   cachingModelView: CachingModelView = hiltViewModel(),
+  quickPlay: QuickPlayViewModel = hiltViewModel(),
 ) {
   // Each time the tab is shown; a no-op while the last successful load is still fresh.
   LaunchedEffect(Unit) { viewModel.refresh() }
@@ -154,6 +158,7 @@ fun HomeScreen(
         HomeBookRow(
           bookId = book.id,
           cachingModelView = cachingModelView,
+          quickPlay = quickPlay,
           title = book.title,
           author = book.author,
           isFavorite = favorites.contains(book.id),
@@ -181,6 +186,7 @@ fun HomeScreen(
         HomeBookRow(
           bookId = book.id,
           cachingModelView = cachingModelView,
+          quickPlay = quickPlay,
           title = book.title,
           author = book.author,
           isFavorite = favorites.contains(book.id),
@@ -203,6 +209,7 @@ fun HomeScreen(
         HomeBookRow(
           bookId = book.id,
           cachingModelView = cachingModelView,
+          quickPlay = quickPlay,
           title = book.title,
           author = book.author,
           isFavorite = true,
@@ -282,6 +289,8 @@ private fun SectionHeader(
 private fun HomeBookRow(
   bookId: String,
   cachingModelView: CachingModelView,
+  // "Play" / "Pause" first in TalkBack's actions (books libraries only)
+  quickPlay: QuickPlayViewModel,
   title: String,
   author: String?,
   isFavorite: Boolean,
@@ -319,6 +328,15 @@ private fun HomeBookRow(
   val removeDownloadActionLabel = stringResource(R.string.home_action_remove_download)
   val removeFromContinueListeningLabel = stringResource(R.string.home_action_remove_from_continue_listening)
   val markAsFinishedLabel = stringResource(R.string.home_action_mark_as_finished)
+  val playingBookId by quickPlay.playingBookId.collectAsStateWithLifecycle()
+  val quickPlayLabel =
+    stringResource(
+      when (quickPlayAction(bookId, playingBookId, playingBookId != null)) {
+        QuickPlayAction.PLAY -> R.string.action_play
+        QuickPlayAction.PAUSE -> R.string.action_pause
+      },
+    )
+  val quickPlayAvailable = remember(quickPlay) { quickPlay.available() }
   val favoriteBadge = stringResource(R.string.home_favorite_badge)
   // Progress is spoken as the row's state ("45% listened") instead of being a separate swipe stop.
   val progressText = progressPercent?.let { stringResource(R.string.home_progress_percent, it) }
@@ -342,6 +360,11 @@ private fun HomeBookRow(
           }
           customActions =
             listOfNotNull(
+              // first: play the book here, at its position, without opening the player
+              CustomAccessibilityAction(quickPlayLabel) {
+                quickPlay.playOrPause(bookId, title)
+                true
+              }.takeIf { quickPlayAvailable },
               CustomAccessibilityAction(favoriteActionLabel) {
                 onToggleFavorite()
                 true

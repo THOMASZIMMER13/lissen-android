@@ -321,6 +321,11 @@
         <item quantity="other">%d livres téléchargés</item>
     </plurals>
     <string name="downloads_series_count_of_total">%1$d sur %2$d téléchargés</string>
+    <string name="action_play">Lecture</string>
+    <string name="action_pause">Pause</string>
+    <string name="announcement_quick_play">Lecture : %1$s</string>
+    <string name="announcement_quick_pause">Pause : %1$s</string>
+    <string name="announcement_quick_play_failed">Impossible de lancer %1$s : le serveur ne répond pas</string>
     <string name="log_viewer_title">Voir le journal</string>
     <string name="log_viewer_description">Les dernières entrées du journal d\'activité, dans l\'app</string>
     <string name="log_viewer_close">Fermer</string>

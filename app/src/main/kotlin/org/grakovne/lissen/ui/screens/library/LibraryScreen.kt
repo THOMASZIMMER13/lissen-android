@@ -83,6 +83,7 @@ import org.grakovne.lissen.content.progress.FinishedActionsViewModel
 import org.grakovne.lissen.domain.LibraryEntry
 import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.domain.RecentBook
+import org.grakovne.lissen.playback.QuickPlayViewModel
 import org.grakovne.lissen.ui.components.withScrollbar
 import org.grakovne.lissen.ui.extensions.withMinimumTime
 import org.grakovne.lissen.ui.navigation.AppNavigationService
@@ -113,6 +114,7 @@ fun LibraryScreen(
   settingsViewModel: SettingsViewModel = hiltViewModel(),
   cachingModelView: CachingModelView = hiltViewModel(),
   finishedActions: FinishedActionsViewModel = hiltViewModel(),
+  quickPlay: QuickPlayViewModel = hiltViewModel(),
   imageLoader: ImageLoader,
   networkService: NetworkService,
   linkedSearchToken: String? = null,
@@ -610,6 +612,7 @@ fun LibraryScreen(
                       onDownload = { libraryViewModel.download(entry.book.id) },
                       cachingModelView = cachingModelView,
                       finishedActions = finishedActions,
+                      quickPlay = quickPlay,
                     )
                   }
 
