@@ -158,6 +158,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # builds run side by side: only the branch's latest commit publishes, so an older build
+          # finishing last never replaces a newer release
+          head=$(git ls-remote origin "refs/heads/${GITHUB_REF_NAME}" | cut -f1)
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "Not the latest commit of ${GITHUB_REF_NAME} (${head}), not published."
+            exit 0
+          fi
           cp app/build/outputs/apk/preview/*.apk "$RUNNER_TEMP/Lisio.apk"
           gh release delete lisio-latest --yes --cleanup-tag || true
           gh release create lisio-latest "$RUNNER_TEMP/Lisio.apk" \
