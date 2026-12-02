@@ -97,6 +97,10 @@ android {
     targetSdk = 37
     versionCode = 11205
     versionName = "1.12.5-release"
+
+    // The commit this APK was built from (GitHub's on the CI, "dev" locally): the in-app
+    // update compares it with the commit of the "lisio-latest" release.
+    buildConfigField("String", "GIT_SHA", "\"${System.getenv("GITHUB_SHA") ?: "dev"}\"")
     
     testInstrumentationRunner = "org.grakovne.lissen.HiltTestRunner"
     

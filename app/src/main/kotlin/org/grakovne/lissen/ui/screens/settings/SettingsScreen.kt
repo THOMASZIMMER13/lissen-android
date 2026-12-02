@@ -34,6 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.grakovne.lissen.R
 import org.grakovne.lissen.ui.navigation.AppNavigationService
 import org.grakovne.lissen.ui.screens.settings.advanced.AdvancedSettingsNavigationItemComposable
+import org.grakovne.lissen.ui.screens.settings.composable.AppUpdateComposable
 import org.grakovne.lissen.ui.screens.settings.composable.GitHubLinkComposable
 import org.grakovne.lissen.ui.screens.settings.composable.LicenseFooterComposable
 import org.grakovne.lissen.ui.screens.settings.composable.SettingsTopAppBar
@@ -110,6 +111,8 @@ fun SettingsScreen(
             description = stringResource(R.string.settings_screen_advanced_preferences_description),
             onclick = { navController.showAdvancedSettings() },
           )
+
+          AppUpdateComposable()
 
           GitHubLinkComposable()
         }
