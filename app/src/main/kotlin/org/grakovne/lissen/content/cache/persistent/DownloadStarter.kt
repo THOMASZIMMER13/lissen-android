@@ -14,6 +14,7 @@ import org.grakovne.lissen.domain.DownloadOption
 import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.domain.NumberItemDownloadOption
 import org.grakovne.lissen.persistence.preferences.DownloadPreferences
+import timber.log.Timber
 import java.io.Serializable
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -58,10 +59,15 @@ class DownloadStarter
       val started = ContentCachingService.requestStart(context, intent)
 
       when (started) {
-        true -> if (announce) announcements.announce(R.string.announcement_download_started, item.title)
+        true -> {
+          if (announce) announcements.announce(R.string.announcement_download_started, item.title)
+        }
 
         // the download screens show the failure, and the DownloadAnnouncer speaks it once
-        false -> cacheProgress.emit(item.id, CacheState(CacheStatus.Error))
+        false -> {
+          Timber.w("Download of ${item.id} not started: the download service could not start")
+          cacheProgress.emit(item.id, CacheState(CacheStatus.Error))
+        }
       }
 
       return started
@@ -79,7 +85,8 @@ class DownloadStarter
             val plan = quickDownloadPlan(item, downloadPreferences.getDownloadChaptersCount())
             start(item, plan.position, plan.option, announce)
           },
-          onFailure = {
+          onFailure = { error ->
+            Timber.w("Download of $itemId not started: its details are unavailable (${error.code})")
             if (announce) announcements.announce(R.string.announcement_download_start_failed)
             false
           },
