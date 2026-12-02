@@ -49,6 +49,10 @@ class PlaybackSynchronizationService
 
     @Volatile
     private var playbackSession: PlaybackSession? = null
+
+    // played or moved by the user since the book was prepared
+    @Volatile
+    private var engaged = false
     private var listeningMark = ListeningMark(playingSince = null, unsyncedMs = 0)
     private val serviceScope = MainScope()
     private var syncJob: Job? = null
@@ -65,6 +69,19 @@ class PlaybackSynchronizationService
               handleSyncEvent()
             }
           }
+
+          override fun onPositionDiscontinuity(
+            oldPosition: Player.PositionInfo,
+            newPosition: Player.PositionInfo,
+            reason: Int,
+          ) {
+            // the user moved the position: from now on it is reported (a queue swap and the
+            // prepare seek, done before the synchronization restarts, do not count)
+            if (reason != Player.DISCONTINUITY_REASON_SEEK) return
+            engaged = true
+            // a seek while buffering raises no other event
+            handleSyncEvent()
+          }
         },
       )
     }
@@ -74,6 +91,8 @@ class PlaybackSynchronizationService
       serviceScope.coroutineContext.cancelChildren()
       syncJob = null
       currentItem = item
+      // a book just prepared reports nothing until it is played or its position moved
+      engaged = false
       listeningMark = listeningMark.copy(playingSince = null)
     }
 
@@ -112,8 +131,19 @@ class PlaybackSynchronizationService
 
       Timber.d("Trying to sync $overallProgress for ${currentItem.id}")
 
+      // asked to play: the position is the user's from now on
+      if (exoPlayer.playWhenReady) engaged = true
+
       if (overallProgress.currentTotalTime == 0.0) {
         Timber.d("Skipping sync for ${currentItem.id} due to playing doesn't started ")
+        return
+      }
+
+      // only opened, not played nor moved: the prepared position (the server's, maybe another
+      // device's, sent back truncated to ms) must not be reported, it would overwrite progress
+      // and drop the finished mark (upstream GrakovNe/lissen-android#558)
+      if (shouldReportPosition(engaged).not()) {
+        Timber.d("Skipping sync for ${currentItem.id}: opened, not played nor moved yet")
         return
       }
 
@@ -287,3 +317,11 @@ internal fun chooseSyncInterval(
     false -> SYNC_INTERVAL_LONG
   }
 }
+
+/**
+ * Whether the position may be reported to the server: only once the user played the book or
+ * moved its position since it was prepared. A book only opened keeps the server's position,
+ * which reporting back (truncated to the millisecond) would overwrite, maybe with another
+ * device's, and whose "finished" mark it would drop (upstream GrakovNe/lissen-android#558).
+ */
+internal fun shouldReportPosition(engaged: Boolean): Boolean = engaged
