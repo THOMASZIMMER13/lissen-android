@@ -93,6 +93,7 @@ fun ConnectionSettingsScreen(
       ) {
         if (host?.url?.isNotEmpty() == true) {
           ServerInfoComposable(navController, viewModel)
+          ServerAddressInUseComposable()
         }
 
         AdvancedSettingsNavigationItemComposable(

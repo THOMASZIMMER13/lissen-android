@@ -40,6 +40,8 @@ class AudioBookShelfApiServiceClientCacheTest {
   @BeforeEach
   fun setup() {
     every { hostProvider.provideHost() } returns Host.external("https://example.org")
+    // no backup address unless a test says otherwise
+    io.mockk.coEvery { hostProvider.failover() } returns null
     every { session.getAccessToken() } returns "access-token"
     every { connection.getSslBypass() } returns false
     every { connection.getClientCertAlias() } returns null
